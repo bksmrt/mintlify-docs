@@ -39,12 +39,13 @@ All matching is case-insensitive. If a user belongs to several groups that match
 - SSO can only assign the roles listed above. Platform-level roles are never assignable through SSO; an invalid default role falls back to `faculty`.
 - Proof never silently rebinds a user to a different SSO connection. If an email already belongs to another connection, sign-in is refused with "This email is already linked to a different organization's SSO. Contact your administrator."
 - An account can belong to only one college. An institution connection refuses to sign in an account that belongs to another institution, and records the refusal in the SSO audit log.
+- An institution connection adds only people whose address is at the [college's domain](/sso/college-domain). Existing members keep their access.
 
 ## Just-in-time provisioning
 
 If a user signs in through SSO and no matching account exists, Proof creates one automatically.
 
-- **Institution connections**: the user is added to the institution's membership list with the role evaluated from your rules.
+- **Institution connections**: the user, if their address is at the college's domain, is added to the institution's membership list with the role evaluated from your rules.
 - **Firm connections**: the user is added as an active consultant.
 
 If the user already exists (for example, they were invited by email), their account becomes bound to the connection, and its role is set from the connection's rules.
@@ -57,13 +58,15 @@ Sessions are stored server-side. SSO sessions carry their connection so they can
 
 ### Default timeout
 
-The default session lifetime is **1 hour**. After 1 hour of inactivity, the user must sign in again.
+The default session lifetime is **1 hour**. After 1 hour of inactivity, the user must sign in again. An SSO session also ends 8 hours after sign-in, however active the user is, and so does a session started on the WorkOS-hosted sign-in page.
 
 ### User-configurable timeout
 
-Users can choose a preferred session timeout in their account settings: 30 minutes, 1 hour, 2 hours, or 8 hours. The session is refreshed on every authenticated request, so the timer resets with activity.
+Users can choose a preferred **Session Timeout** in **Settings › Security**: 30 minutes, 1 hour, 2 hours, or 8 hours. The session is refreshed on every authenticated request, so the inactivity timer resets with activity.
 
 ### Cookie security
+
+The session cookie is named `connect.sid`. Where Proof gives colleges [their own addresses](/sso/college-domain#your-colleges-own-address), it is named `proof.sid` and covers every address on Proof's domain, so one sign-in works at all of them.
 
 - `httpOnly`: JavaScript cannot read the session cookie.
 - `Secure`: cookies are sent only over HTTPS in production.
@@ -100,7 +103,9 @@ Proof performs the same deactivation steps. The account record is kept for audit
 
 If the IdP later reactivates the user, Proof marks the account active again, restores the institution or firm membership, and allows normal sign-in.
 
-Directory Sync updates a user's name and email, but never their role. The role changes only at the next SSO sign-in.
+Proof acts on directory events only while the connection is **active**. A new directory user outside the college's domain is not added.
+
+Directory Sync updates a user's name and email, but never their role. It does not move a member's email to an address outside the college's domain. The role changes only at the next SSO sign-in.
 
 ## Role changes after provisioning
 
@@ -111,7 +116,7 @@ Changes to role mapping rules take effect on the user's next SSO sign-in. Existi
 
 ## Require SSO
 
-When **Require SSO for users on matched domains** is on and the connection is active, users whose email domains match the connection's verified domains must sign in through SSO. The standard sign-in is refused for them, and the sign-in page does not offer it.
+When **Require SSO for users on matched domains** is on and the connection is active, users whose email domains match the college's proven domain, or a firm connection's verified domains, must sign in through SSO. The standard sign-in is refused for them, and the sign-in page does not offer it.
 
 This setting applies per connection. Users already signed in through the standard flow keep their session until it expires or is revoked.
 

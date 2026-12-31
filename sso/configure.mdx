@@ -4,7 +4,7 @@ description: "Step-by-step guide to creating, testing, and activating an SSO con
 sidebarTitle: "Configure"
 ---
 
-SSO connections are managed in the **Single Sign-On** panel on the Proof operator console: the **SSO** tab of your institution's (or firm's) page. You set up a connection together with your Proof operator. You enter your identity provider's details yourself, in the WorkOS Admin Portal, and you publish the DNS records for your domains.
+SSO connections are managed in the **Single Sign-On** panel on the Proof operator console: the **SSO** tab of your institution's (or firm's) page. You set up a connection together with your Proof operator. You enter your identity provider's details yourself, in the WorkOS Admin Portal, and you publish the DNS record for your domain.
 
 ## Create a connection
 
@@ -25,7 +25,7 @@ SSO connections are managed in the **Single Sign-On** panel on the Proof operato
     - `auditor`
   </Step>
   <Step title="Require SSO (optional)">
-    Check **Require SSO for users on matched domains (block fallback login)** to refuse standard sign-in for users on the connection's verified domains once it is active.
+    Check **Require SSO for users on matched domains (block fallback login)** to refuse standard sign-in for users on the tenant's domain once it is active.
   </Step>
   <Step title="Create the draft">
     Click **Create draft**. The connection starts in **draft** status.
@@ -45,9 +45,19 @@ WorkOS stores the secrets and handles the protocol handshake. Proof never sees t
   The connection's panel has no button for the Admin Portal today. Ask your Proof operator for the link. Generating it creates the connection's WorkOS organization, and sign-in cannot start until that organization exists.
 </Note>
 
-## Add and verify email domains
+## Prove your email domain
 
-Before you can activate the connection, you must verify at least one email domain.
+Before you can activate the connection, you must prove your email domain. A college and a consulting firm do this in different places.
+
+### A college's domain
+
+A college names and proves its domain on its **Institution Profile**, not on the connection. An institutional admin does this. See [College domain](/sso/college-domain). Once the domain reads **Proven**, the connection can be activated.
+
+The connection's panel still shows the **Email Domains** section, but adding a domain there is refused for a college.
+
+### A firm's domains
+
+A firm verifies at least one domain on the connection itself.
 
 <Steps>
   <Step title="Add a domain">
@@ -68,7 +78,7 @@ Before you can activate the connection, you must verify at least one email domai
   </Step>
 </Steps>
 
-You can add multiple domains to a single connection. Only verified domains are used for email lookup at sign-in.
+A firm can add several domains to one connection. Only verified domains are used for email lookup at sign-in.
 
 ## Map groups and claims to roles
 
@@ -97,7 +107,7 @@ A failing test names the check that did not pass. "WorkOS organization not provi
 
 ## Activate or disable
 
-Once you have at least one verified domain and the test passes, click **Activate**. The connection becomes **active** and users on verified domains are redirected to your IdP.
+Once your domain is proven and the test passes, click **Activate**. The connection becomes **active** and users on that domain are redirected to your IdP.
 
 To pause SSO for the tenant, click **Disable**. Disabling a connection immediately revokes all active sessions tied to it, forcing users to re-authenticate.
 
@@ -111,9 +121,12 @@ To end every active SSO session for the tenant at once, click **Force logout all
 
 | Error | Cause | Resolution |
 | --- | --- | --- |
-| "Connection requires at least one verified email domain before activation" | You tried to activate before verifying a domain. | Add a domain, publish the TXT record, and verify it. |
+| "The college's domain must be proven on its Institutional Profile before this connection is activated" | You tried to activate a college's connection before its domain was proven. | Publish the TXT record shown on the profile, then click **Check now** there. |
+| "A college's domain is named and proven on its Institutional Profile; this connection reads it there." | You tried to add a domain to a college's connection. | Name the domain on the college's Institution Profile. |
+| "Connection requires at least one verified email domain before activation" | You tried to activate a firm's connection before verifying a domain. | Add a domain, publish the TXT record, and verify it. |
+| "Acme University's accounts are at @acme.edu." (with your college's name and domain) | The person's address is outside the college's domain. | Have them sign in with their college address, or [invite them as a guest](/sso/college-domain#let-in-someone-outside-the-domain). |
 | "Public mailbox domains (gmail.com, outlook.com, etc.) cannot be claimed" | You tried to add a consumer email domain. | Use your organization's domain, such as `university.edu`. |
-| "Domain is already claimed by another connection" | Another connection has already verified this domain. | Contact that connection's admin, or use a different domain. |
+| "Domain is already claimed by another connection" | Another organization already holds this domain. | Contact that organization's admin, or use a different domain. |
 | "Domain already added to this connection" | The domain is already on this connection. | Verify the existing entry instead. |
 | "Invalid domain format" | The entered text is not a valid domain. | Enter only the domain, such as `acme.edu`. Proof strips a leading `@` or `https://` for you. |
 | `TXT record "bksmrt-sso-verify=<token>" not found at …` | The TXT record is missing or has not propagated. | Wait for DNS propagation, then click **Verify** again. |

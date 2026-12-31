@@ -29,7 +29,7 @@ Proof assigns every user a primary role and a set of additional roles. The role 
 
 For integration configuration, `institutional_admin` is the gating role. Webhooks and the SIS feed require it (a `compliance_officer` can be granted SIS management by name), and an `institutional_admin` can disconnect a cloud storage account. SSO roles are covered in [SSO roles and sessions](/sso/roles-and-sessions).
 
-An account belongs to one institution. Single sign-on never adds an account that already belongs to another institution.
+An account belongs to one institution. Single sign-on never adds an account that already belongs to another institution. Once a college names its email domain, only people with an address at that domain can join it. Someone outside it can be let in as a guest or an auditor, who reads named projects until a date and never edits. See [College domain](/sso/college-domain).
 
 ## Proof is not an SIS
 

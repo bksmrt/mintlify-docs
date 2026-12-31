@@ -46,7 +46,7 @@ Proof emits a `billing.<kind>` event for every billing notification on an instit
 | --- | --- |
 | `billing.payment_failed` | A payment fails |
 | `billing.grace_entered` | The subscription enters its grace period |
-| `billing.grace_reminder` | A reminder during the grace period (`data.graceEndsAt`, `data.daysLeft`) |
+| `billing.grace_reminder` | A reminder before the account becomes read-only, or a new read-only date after an extension (`data.graceEndsAt`; `data.daysLeft` for a declined card) |
 | `billing.reactivated` | The subscription is active again |
 | `billing.subscription_cancelled` | The subscription is cancelled |
 | `billing.plan_changed`, `billing.upgrade_applied`, `billing.downgrade_scheduled`, `billing.downgrade_blocked` | The plan changes, or a change is scheduled or blocked |
@@ -159,7 +159,7 @@ Fields:
 
 ### `billing.read_only_entered`
 
-Fired when an institution's subscription enters read-only because billing has been past due for more than 14 days. Write actions are disabled until the outstanding invoice is paid. `data.graceEndsAt` is when the grace period ended.
+Fired when an institution's subscription enters read-only because something it owes is late. A declined card payment gives 14 days. An invoice on a signed agreement gives 14 business days after its due date, unless Proof extended it. A college billed through its system's agreement follows the system's invoice. Write actions are disabled until nothing late is left unpaid. `data.graceEndsAt` is when the grace period ended.
 
 ```json
 {
