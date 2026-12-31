@@ -1,0 +1,114 @@
+---
+title: "Billing and modules"
+description: "The module registry and gate, and how operators record a college's agreement, invoice it, and handle a late payment."
+sidebarTitle: "Billing and modules"
+---
+
+Proof sells its features as modules. One registry says what each module is, which tenant family may hold it, and which API routes and pages it gates. The server's module gate and the client's entitlements hook both read that registry, so a page can never gate differently from the API it calls. A college's modules come from its signed agreement, which operators record and a second operator confirms.
+
+## Where things live
+
+| Concern | File or module |
+| --- | --- |
+| Module registry | `shared/modules.ts` (`MODULE_CODES`, `MODULES`, `SHARED_CONTAINERS`, `BASE_MODULES`) |
+| Server gate | `server/billing/moduleGate.ts` (`buildModuleCheck`, `buildModuleGateMiddleware`) |
+| Base floor and entitlements | `server/billing/entitlements.ts` |
+| Client entitlements hook | `client/src/hooks/useEntitlements.ts` |
+| Stripe client, checkout, webhooks | `server/billing/stripeClient.ts`, `checkout.ts`, `webhooks.ts` |
+| Agreements and amendments | `server/billing/agreements.ts`, `amendments.ts`, `foundingProgram.ts` |
+| Agreements for a system of colleges | `server/billing/systemAgreements.ts`, `systemBilling.ts`, `leavings.ts` |
+| The pricing rule | `shared/commercial-model.ts` |
+| Acts that need two operators | `server/billing/twoOperators.ts`, `actClaims.ts`, `closeInvoice.ts`, `payerChanges.ts` |
+| Invoices | `server/billing/poInvoicing.ts`, `agreementInvoice.ts`, `stripePaid.ts` |
+| Late payment and the lock | `server/billing/standing.ts`, `lockExtension.ts`, `lockNotice.ts`, `middleware.ts` |
+| Signed deals read from outside | `server/billing/dealSource.ts`, `dealSourceStripe.ts`, `paperReading.ts` |
+| Plan catalog | `server/billing/planCatalog.ts`, `catalogAdmin.ts` |
+| The census test | `scripts/__tests__/module-census.test.ts` |
+| The map | `docs/design/billing-modules.md` |
+
+## The modules
+
+| Code | Name | Family | Standing |
+| --- | --- | --- | --- |
+| `compliance_core` | Compliance Core | both | base |
+| `firm_engagement` | Firm & Engagement Tools | firm | base |
+| `academic` | Academic Operations | institution | optional |
+| `peer_benchmarking` | Peer Benchmarking | both | optional, fail-closed |
+| `reporting` | Report Studio | both | retired |
+
+- **Base** modules come with any paid subscription for a family that may hold them. They are never sold or revoked on their own.
+- **Optional** modules are purchased, granted by an operator, or trialed.
+- **Retired** modules keep their enum value so old rows still read, but gate nothing. Report Studio became base functionality for every tenant.
+
+Each module lists `apiPrefixes` and `pagePrefixes`. Matching is boundary-aware (`/api/catalog` matches `/api/catalog/2025` but not `/api/catalog-banners`), and the longest matching prefix wins.
+
+`SHARED_CONTAINERS` covers routes more than one module needs. Projects, tasks, and phases are reachable with either `compliance_core` or `firm_engagement`. `SHARED_API_PREFIXES` and `SHARED_PAGE_PREFIXES` are open to every tenant.
+
+Three project types (`curriculum`, `faculty`, `scheduling`) need `academic` as well as the projects container. `projectTypeModule` is the one list.
+
+## The gate
+
+`buildModuleGateMiddleware` resolves the request path to the modules that may serve it (`resolveModulesForApiPath`) and checks the tenant's entitled modules:
+
+| Outcome | Response |
+| --- | --- |
+| No module required, or tenant holds one | Pass |
+| Tenant holds none | `402` with `error: "module_not_licensed"`, the accepted modules, and `billing.actionUrl: "/billing"` |
+| Entitlement check fails on a fail-closed module | `503` with `error: "entitlement_check_unavailable"` |
+
+The gate fails **open** by default: if the check itself errors, the route's own authorization still answers. Peer Benchmarking is the exception. It serves anonymized cross-tenant data, so a fault denies rather than risks leaking peer data.
+
+Firm users working inside an engaged college's academic area ride on that college's `academic` license. Engagement checks downstream decide what they may do.
+
+`buildModuleCheck` is the same decision without a request path. The report chat and the custom report builder call it for the report or record type they are about to read, so nothing reaches a tenant through the chat that its own route would refuse. Every delivered report and builder record type names its module in `shared/report-catalog.ts` and `shared/report-data-catalog.ts`.
+
+## Agreements
+
+Operators record a college's agreement on its page in the operators' area. The routes are under `/api/admin/billing`.
+
+- **What it holds.** The term, the purchase order, the modules, and the facts it was priced on. Those facts are kept as signed, so a later change to the catalog or a price list never moves a signed price.
+- **How it is priced.** `shared/commercial-model.ts` reads an approved price list, stored as data. Compliance Core is priced by how many of the college's agencies Proof supports (`supportedAgencies.ts`). Academic Operations is priced by full-time enrollment. A price stated in the signed contract is billed in place of the list.
+- **Terms the paper sets.** The days before a lock, the most a renewal may rise, the notice before the term ends, and one-time fees come from the paper where it states them, and otherwise from Proof's defaults (`shared/paper-terms.ts`).
+- **What it entitles.** Once active, the agreement holds its modules as `contract` rows. Ending it cancels them.
+- **Amendments.** Adding or removing Academic Operations, or changing enrollment, is a record of its own with its own signed paper. The rest of the year is charged or credited by the day.
+- **Systems of colleges.** A system is a payer of its own. Each college keeps a member agreement, and the system office gets one invoice a year.
+
+A new agreement can start from a quote accepted in Stripe, or from the signed paper, which a model reads. Code checks each value against the paper's own words.
+
+### Two operators
+
+Every act on money or on what a college holds is asked by one operator and confirmed by another (`twoOperators.ts`). The server refuses a confirmation from the person who asked.
+
+- To activate an agreement, the signed paper must be attached. The second operator types its start, term, purchase order, and first-year figure from the paper, and the server compares them without showing what was recorded.
+- An act can take effect on a later day. The daily pass carries it out on that day.
+- An act cut off by a restart goes back to where it was within minutes (`actClaims.ts`).
+
+### Invoices
+
+A daily pass drafts each agreement year's invoice a month before the year begins. An operator sends it through Stripe. Whether an invoice is paid or void is Stripe's to say: a webhook records it, and Proof asks Stripe once a day about every unpaid invoice.
+
+### Late payment
+
+An agreement's unpaid invoice makes its college read-only 14 business days after the due date, unless its paper says otherwise. Business days skip weekends and US federal holidays (`shared/business-days.ts`).
+
+- The college is told when the invoice is past due, then five business days and one business day before the lock.
+- Two operators can move the lock once per invoice, by 10 business days, before it falls.
+- A payer late on several things is read-only from the earliest of their days (`standing.ts`).
+- A late system invoice locks every college on the system's agreement together.
+
+While a tenant is read-only, reads work and writes are refused with `402` and `error: "billing_read_only"`. Billing routes, sign-in, and operators are exempt. The gate fails closed.
+
+## Adding a route or page
+
+1. Put the API prefix and page prefix under the right module in `shared/modules.ts`, or under a shared container or the shared lists.
+2. Run `scripts/__tests__/module-census.test.ts`. It fails if any `/api/<prefix>` the server registers or any page `App.tsx` routes is not classified exactly once.
+
+<Warning>
+  Never hard-code a module check in a page or route. Read the registry, or the census and the gate drift apart.
+</Warning>
+
+## Related pages
+
+- [Tenancy and authentication](/engineering/foundations/tenancy-and-auth)
+- [Reporting](/engineering/areas/reporting)
+- [Score family and the ICI](/engineering/foundations/score-family)

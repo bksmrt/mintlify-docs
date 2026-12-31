@@ -17,7 +17,10 @@ Proof uses Drizzle ORM with PostgreSQL. Schema changes are applied with `drizzle
 | `docs/schema-migrations.md` | Schema change workflow and CI jobs |
 | `docs/pgvector-migration.md` | Enabling and backfilling pgvector embeddings |
 | `docs/migration-and-db-push.md` | Phase 1 migration notes |
-| `scripts/post-merge-prep.cjs` | Post-merge pgvector extension + index setup |
+| `scripts/post-merge.sh` | Post-merge install, prep, drift check, and backfills |
+| `scripts/vercel-db-prepare.mjs` | Runs the schema steps in a production build on Vercel |
+| `scripts/post-merge-prep.cjs` | Idempotent schema deltas, pgvector extension and index setup |
+| `scripts/post-merge-drift-check.ts` | Fails if any schema table or column is missing from the live database |
 | `scripts/unblock-db-push.ts` | Break-glass recovery for enum-recreation blockers |
 
 ## Drizzle and the canonical schema
@@ -36,7 +39,9 @@ Enums are defined with Drizzle's `pgEnum` helper. Adding a value to an enum shou
 
 ### Enabling pgvector
 
-The platform supports pgvector-backed nearest-neighbor search for document embeddings. The `scripts/post-merge-prep.cjs` script ensures the pgvector extension exists, normalizes `document_chunks.embedding_vector` to `vector(1536)`, and creates an HNSW index (`document_chunks_embedding_vector_hnsw_idx`, `vector_l2_ops`) for fast search.
+The platform supports pgvector-backed nearest-neighbor search for document embeddings. The `scripts/post-merge-prep.cjs` script ensures the pgvector extension exists, normalizes `document_chunks.embedding_vector` to `vector(1536)`, and creates the `document_chunk_institution_idx` index on `document_chunks`.
+
+Search by meaning is exact within one college. The query finds the college's own passages through that index and measures each one. It never uses the HNSW vector index (`document_chunks_embedding_vector_hnsw_idx`), which picks the nearest passages across every college before it looks at whose they are, and so misses a college's own.
 
 ### Embedding backfill
 
@@ -63,7 +68,7 @@ const vec = parseVectorLiteral(row.embedding_vector);
 const sim = cosineSimilarity(vecA, vecB);
 ```
 
-The retriever tries pgvector first and falls back to the JSONB+cosine method if pgvector is unavailable.
+Search by meaning reads `embedding_vector`. A passage found by keyword that has only the older `embedding` column is scored from that column, so run the backfill to make every passage searchable by meaning.
 
 ## Schema changes and deploys
 
@@ -76,11 +81,25 @@ The retriever tries pgvector first and falls back to the JSONB+cosine method if 
    - `schema-apply`: applies the full schema to an empty Postgres to prove it is internally consistent.
    - `schema-upgrade`: applies `main`'s schema first, then pushes your schema onto a populated database. This fails if your change cannot cleanly upgrade an existing DB (for example, an enum recreation blocked by a dependent index or an unsafe column-type change).
 
-Both jobs run on a PR only when it changes what drizzle-kit loads: `shared/schema.ts`, its runtime imports (such as `shared/pgvector.ts`), `drizzle.config.ts`, the migrations folder, or package files. On any other PR they are skipped.
+Both jobs run on a PR's full suite (when it is marked ready) and only when it changes what drizzle-kit loads: `shared/schema.ts`, its runtime imports (such as `shared/pgvector.ts`, `shared/record-states.ts`, `shared/task-kinds.ts`), `drizzle.config.ts`, the migrations folder, or package files. On any other PR they are skipped. If you add a runtime import to `schema.ts`, add it to the `schema` filter in `.github/workflows/unit-tests.yml`; `scripts/__tests__/ci-minutes.test.ts` fails until you do.
+
+### Dated SQL files and the post-merge prep
+
+`migrations/` holds a dated SQL file for most schema deltas (for example `20261121_sf6_1e_policy_recorded_review.sql`). These are records, not an applied sequence: `drizzle-kit migrate` is not used. The same deltas are applied idempotently by `scripts/post-merge-prep.cjs`, which `scripts/post-merge.sh` runs after a merge so `drizzle-kit push` never stops on an interactive prompt. `scripts/post-merge-drift-check.ts` then verifies every table and column in `shared/schema.ts` exists in the live database and fails loudly if not.
+
+When you add a table or a column a running database needs, teach `post-merge-prep.cjs` about it as well as editing `shared/schema.ts`. A migration file on its own is not enough: the prep runs only the files it names. `scripts/__tests__/post-merge-prep.tables.test.ts` fails when a new table is missing from the prep.
+
+Database objects `drizzle-kit push` cannot make, such as triggers, live in one SQL file that both paths run. For example, `migrations/20261123_rx0_standing_history.sql` creates `project_status_moves`, `role_assignment_removals` and the triggers that fill them; `post-merge-prep.cjs` runs it on deploy, and `ensureStandingHistory()` (`server/standingHistory.ts`) runs the same file for a database built by `db:push` alone, as the tests' and CI's are.
+
+### Row-level security policies
+
+Nine tables declare a tenant row policy in `shared/schema.ts` (`tenantRowTables`): `documents`, `document_chunks`, `standards`, `policies`, `narrative_sections`, `evidence_slots`, `setup_import_jobs`, `setup_import_parts`, and `setup_import_events`. Each policy reads the row's `institution_id`. See [Tenancy and auth](/engineering/foundations/tenancy-and-auth).
 
 ### Deploy-time drift prevention
 
-Every deploy must apply the schema so the database never falls behind the code. Run `npm run db:deploy` (`drizzle-kit push --force`) as part of the deploy pipeline before starting the server. Drift that is not caught at deploy time can cause 500 errors when code references columns that do not yet exist.
+A production build on Vercel applies the schema before it builds the app (`npm run vercel-build`). It pushes the whole schema only onto an empty database. Every database then gets `scripts/post-merge.sh`. A database that already holds tables is never pushed to, because `push` is interactive and can drop what the code no longer names. A schema delta the prep doesn't know fails the drift check, and the build with it. See [Hosting and deployment](/engineering/foundations/hosting-and-deployment#what-a-production-build-does).
+
+Preview builds skip the database step, because they share production's connection string.
 
 ### Break-glass recovery
 
@@ -197,5 +216,6 @@ The operator curriculum sandbox (`13d89868-...`) is for operator curriculum auth
 ## Related pages
 
 - [Tenancy and authentication](/engineering/foundations/tenancy-and-auth)
+- [Hosting and deployment](/engineering/foundations/hosting-and-deployment)
 - [Local development](/engineering/local-development)
 - [Engineering contributing workflow](/engineering/contributing/workflow)

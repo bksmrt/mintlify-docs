@@ -8,11 +8,11 @@ sidebarTitle: "Overview"
   This Engineering tab is private and visible only to signed-in Proof team members.
 </Note>
 
-Proof is a modular-monolith B2B SaaS platform that helps consulting firms manage accreditation and compliance for higher-education institutions across five regulatory tiers. One Express server serves a React SPA. All routes, workers, and background jobs live in the same deployable unit, partitioned by domain modules rather than microservices.
+Proof is a modular-monolith B2B SaaS platform that helps consulting firms manage accreditation and compliance for higher-education institutions across five regulatory tiers. One Express server serves a React SPA. All routes, workers, and background jobs live in one server bundle, partitioned by domain modules rather than microservices. In production the bundle runs twice on Vercel: a Function answers requests, and an always-on worker runs the timers and queues.
 
 ## Architecture at a glance
 
-The server is a single Express application (`server/index.ts`) that mounts API routes from `server/routes.ts`, serves the Vite-built client, and starts background workers for parsing, SIS sync, regulatory intelligence, and report delivery. The client is a React SPA rendered with Vite, built on Tailwind CSS, Radix UI primitives (via Shadcn/ui), Framer Motion, and TanStack Query. PostgreSQL is the only database, extended with `pgvector` for embedding storage.
+The server is a single Express application (`server/index.ts`) that mounts API routes from `server/routes.ts`, serves the Vite-built client, and starts pg-boss workers and schedules for parsing, SIS sync and writeback, ICI recomputation, the nightly source sweep and catalog readings, obligation tasks, control health, peer snapshots, and scheduled report delivery. On Vercel only the worker starts them; see [Hosting and deployment](/engineering/foundations/hosting-and-deployment). The client is a React SPA rendered with Vite and routed with wouter, built on Tailwind CSS, Radix UI primitives (via Shadcn/ui), Framer Motion, TanStack Query, and the Proof design kit. PostgreSQL is the only database, extended with `pgvector` for embeddings and protected by row-level security on the tables that hold a college's documents, policies, standards, narrative, and evidence.
 
 Shared types and the Drizzle schema live in `shared/`, imported by both server and client. This keeps the runtime contract in one file: `shared/schema.ts` defines every table, enum, and relation, and `drizzle-zod` derives validators from it.
 
@@ -20,25 +20,29 @@ Shared types and the Drizzle schema live in `shared/`, imported by both server a
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 18, TypeScript, Vite, Tailwind CSS, Radix UI / Shadcn/ui, Framer Motion, TanStack Query |
-| Backend | Express.js, TypeScript, Node.js 22+ |
+| Frontend | React 18, TypeScript, Vite 6, wouter, Tailwind CSS 3, Radix UI / Shadcn/ui, Framer Motion, TanStack Query 5 |
+| Backend | Express 4, TypeScript, Node.js 22.12+, pg-boss for queues and schedules |
 | ORM & validation | Drizzle ORM, drizzle-zod, Zod |
 | Database | PostgreSQL 16 with pgvector extension |
-| Auth | Replit Auth, WorkOS |
-| AI / LLM | OpenAI, Anthropic, Google (Gemini) via the ai-routing module |
+| Hosting | Vercel (a Function and an always-on worker) |
+| Auth | WorkOS AuthKit and WorkOS SSO; Replit Auth when running on Replit |
+| Email | Postmark, with Resend or SMTP as fallbacks |
+| AI / LLM | Anthropic (Claude, primary), OpenAI, and Google Gemini through `server/modules/ai-routing`; embeddings on OpenAI |
 | Payments | Stripe |
-| Build tool | Vite (client + server via tsx) |
+| Build tool | `tsx script/build.ts` (Vite for the client, bundled server in `dist/index.cjs`) |
+| Tests | Vitest 3, Playwright |
 
 ## Request lifecycle
 
 A typical request flows like this:
 
-1. **Ingress**: `express()` in `server/index.ts` applies `securityHeaders`, rate limiting, and JSON parsing.
-2. **Auth**: Session middleware (`express-session` with `connect-pg-simple`) populates `req.user`. SSO routes in `server/sso/` handle WorkOS and Replit Auth flows.
-3. **Routing**: `registerRoutes` in `server/routes.ts` mounts domain route groups (curriculum, compliance, approvals, billing, integrations, and so on).
-4. **Tenancy**: Every route resolves the caller's institution and firm scope. The `bksmrt` operator role is read-only on tenant data by default; see the [Bksmrt write policy](/engineering/foundations/tenancy-and-auth).
-5. **Handler**: Route handlers call domain modules under `server/modules/*`, shared helpers, or the Drizzle db client.
-6. **Response**: JSON responses are shaped with Zod schemas from `shared/`. The client SPA handles routing client-side; server-side navigation targets are validated by CI.
+1. **Ingress**: `express()` in `server/index.ts` applies `securityHeaders`, sends a college's old address to its current one, parses JSON, checks every JSON answer for a restricted agency's words, refuses a write sent from another address, and rate-limits.
+2. **Auth**: Session middleware (`express-session` with `connect-pg-simple`) populates `req.user`. `server/authkit.ts` signs people in through WorkOS AuthKit, and `server/sso/` handles a college's own SSO.
+3. **Tenancy**: `requireTenantAccess` resolves the caller's college or firm, `rowScopeMiddleware` sets the request's row scope for Postgres row-level security, and `guestBoundary` holds a guest or a method reviewer to their place. See [Tenancy and auth](/engineering/foundations/tenancy-and-auth) and [Addresses, domains, and guests](/engineering/foundations/addresses-and-access).
+4. **Billing gates**: a read-only tenant's writes and a route whose module the tenant hasn't licensed are refused with `402`; see [Billing and modules](/engineering/foundations/billing-and-modules).
+5. **Firm boundary**: a write from someone acting as a firm is refused unless it is on the permitted list. The `bksmrt` operator role is read-only on tenant data by default, through a guard in each route.
+6. **Handler**: `registerRoutes` in `server/routes.ts` mounts the domain route groups (curriculum, compliance, approvals, billing, integrations, and so on). Route handlers call domain modules under `server/modules/*`, shared helpers, or the Drizzle db client.
+7. **Response**: JSON responses go out through the restricted-words check. The client SPA handles routing client-side; server-side navigation targets are validated by CI.
 
 ## Key cross-cutting rules
 
@@ -48,9 +52,14 @@ The codebase is held together by a small set of rules that apply everywhere. Eac
 | --- | --- | --- |
 | **Tenancy and auth** | Institution scoping, firm isolation, role matrices, the `bksmrt` operator read-only posture | [Tenancy and auth](/engineering/foundations/tenancy-and-auth) |
 | **Operator write policy** | Three-bucket classification for destructive routes: platform catalog, tenant data, and enumerated recovery actions | [Tenancy and auth](/engineering/foundations/tenancy-and-auth) (policy doc: `docs/bksmrt-write-policy.md`) |
+| **Addresses, domains, and guests** | A college's web address, whose email may join it, and the default-deny boundary around guests | [Addresses, domains, and guests](/engineering/foundations/addresses-and-access) |
+| **Restricted agencies** | A restricted agency's words reach no model, no college, and no export | [AI services](/engineering/foundations/ai-services#restricted-agencies) |
 | **Approvals framework** | Dynamic Approval Framework: policy schema, resolver engine, no-code builder, and the kind registry | [Approvals framework](/engineering/foundations/approvals-framework) |
 | **Design contracts** | Canonical lists, marks, decisions, and registers; every redesign surface carries a completeness contract | [Contributing workflow](/engineering/contributing/workflow) and [Proof design kit](/engineering/design/proof-kit) |
 | **Database schema** | Single source of truth in `shared/schema.ts`, applied with `drizzle-kit push`, guarded by two CI schema jobs | [Database and migrations](/engineering/foundations/database-and-migrations) |
+| **Module gate** | One registry (`shared/modules.ts`) decides which routes and pages each licensable module gates | [Billing and modules](/engineering/foundations/billing-and-modules) |
+| **Score family** | Readiness stays inside the college; anything comparative or external is the Proof Standard; every feature states its score touch | [Score family and the ICI](/engineering/foundations/score-family) |
+| **Reports** | Every report's address lives in `shared/report-catalog.ts` and every export goes through `server/reportWorkbook.ts` | [Reporting](/engineering/areas/reporting) |
 
 ## Per-area docs
 
@@ -60,11 +69,11 @@ The repo carries deeper architecture notes under `docs/areas/`. Each file maps w
 
 <CardGroup cols={2}>
   <Card title="Foundations" icon="layer-group" href="/engineering/foundations/tenancy-and-auth">
-    Tenancy, auth, database, migrations, approvals, and AI services.
+    Tenancy, addresses and guests, hosting, database, approvals, AI services, billing, and the score family.
   </Card>
 
   <Card title="Product areas" icon="puzzle-piece" href="/engineering/areas/curriculum">
-    Curriculum, sections, teaching, standards, ethos, suggestions, integrations, and reporting internals.
+    Curriculum, sections, teaching, standards, Ethos, suggestions, integrations, reporting, and the catalog pipeline.
   </Card>
 
   <Card title="Design" icon="palette" href="/engineering/design/proof-kit">

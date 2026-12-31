@@ -1,0 +1,140 @@
+---
+title: "Obligations and tasks"
+description: "How one obligation is read across a college's projects, how it gets its standing, and how the platform makes, closes, and hands out each project's obligation tasks."
+sidebarTitle: "Obligations and tasks"
+---
+
+An obligation is an agency's smallest numbered item that a college is held to. Each college holds its own rows in `standard_obligations`. This page covers how one obligation is read, how it earns its standing, and how the work it needs becomes tasks. The lines that say what shows an obligation come from the catalog; see [What a requirement expects](/engineering/areas/catalog-pipeline#what-a-requirement-expects).
+
+Tables, routes, and types say *requirement*. Screens say *obligation*.
+
+## Where things live
+
+| Concern | File or module |
+| --- | --- |
+| Per-obligation facts (shared with the score) | `shared/requirement-first.ts`, `server/modules/ici-engine/requirement-first-read.ts` |
+| Standing word | `shared/obligation-standing.ts` |
+| One obligation across projects | `server/obligationRead.ts` |
+| The reading's words | `shared/obligation-reading.ts` |
+| Reading panel | `client/src/components/compliance/obligation-intelligence-panel.tsx` |
+| Record tests | `shared/record-tests.ts`, `server/modules/ici-engine/academic-proof.ts` |
+| Record looks | `server/recordLooks.ts` (`obligation_record_looks`) |
+| Lines an evidence request names | `server/evidenceSlotLines.ts` (`evidence_slot_lines`) |
+| Counting evidence requests | `server/countedAsks.ts` |
+| Task links | `server/taskRequirementLinks.ts` (`task_requirement_links`) |
+| Task generator | `server/requirementTaskGenerator.ts`, `shared/requirement-tasks.ts`, `server/projectCoverage.ts` |
+| When the generator runs | `server/requirementTaskTriggers.ts`, `server/workers/requirementTaskSchedule.ts` |
+| Who gets the tasks | `server/requirementTaskShares.ts` (`requirement_task_shares`) |
+| Skip and snooze | `server/requirementTaskSkip.ts`, `server/taskSnooze.ts` |
+| Committee invitations and step-downs | `server/committeeInvitations.ts`, `server/committeeStepDowns.ts` |
+| Proof's recommended checks | `shared/yardstick-adoption.ts`, `server/yardstickAdoption.ts` |
+| A college's own checks | `shared/college-checks.ts`, `server/collegeChecks.ts` |
+| Method steps | `shared/method-advice.ts`, `server/methodStepSend.ts`, `server/methodSteps.ts` |
+| Contracts | `docs/design/guided-step.md`, `docs/design/requirement-trace.md`, `docs/design/work-by-task.md`, `docs/design/whose-yardstick.md` |
+
+## One set of facts
+
+`RequirementFacts` holds what the college has on each obligation: its confirmed policy owner, its evidence, its self-study reading, its open gaps, and its record tests. The score, the standing word, the task generator, and the reading panel all read these facts. Never compute a second version.
+
+## The standing word
+
+`obligationStanding` turns the facts into one of four words, by rule and with no model.
+
+| Word | When |
+| --- | --- |
+| **Proven** | A confirmed policy, complete evidence, and a self-study that meets it, with no open gap |
+| **Pending** | Something rests on it and something is missing; the reason names what |
+| **Unproven** | A gap is open, or the self-study falls short |
+| **Unverified** | Nothing rests on it yet |
+
+An obligation whose agency list names a record never reads *Proven* until an operator has confirmed how that list counts. Confirmed college checks that are still open hold back *Proven* in Readiness only.
+
+`GET /api/requirements/standings` returns the words for a list. Certification Studio's register shows them.
+
+## Reading one obligation
+
+`GET /api/standard-obligations/:id/read` reads one obligation across every project (`readObligation`). It returns the approved lines and whether each is held, the policy owner, the evidence requests, the open gaps, and the open tasks. What sits in a project the reader can't read is neither counted nor named. A restricted agency's words are withheld.
+
+`shared/obligation-reading.ts` says it in four lines by rule: *Examined*, *Found*, *Not established*, and *Would show it*. A thing that isn't shown is *not established*, never *failed*.
+
+### Record looks
+
+On an open record line, a person can ask Proof to look for a record (`POST /api/standard-obligations/:id/looks`). The search covers the college's own library, reads the closest three documents (`LOOK_READS`), and proposes one with a quote held to the document word for word.
+
+- Nothing is linked until a person confirms (`POST /api/record-looks/:id/confirm`). A dismissed record isn't offered for that line again.
+- The look needs the **Workspace assistant** switch, evidence write access, and an AI provider list that includes the search provider.
+- A consulting firm's member files a link for the college to decide; the firm can't ask for a look.
+
+### Evidence requests
+
+Each uploaded record an obligation needs gets its own evidence request, which names the lines it shows. Every figure that counts requests still counts an obligation once per project, by its best request (`countedAsks.ts`).
+
+### Record tests
+
+A record line can name a test over the college's own records in place of an upload. Two exist, both for the `academic` module: `faculty_roster` and `outcome_assessments`. While the test holds, the record is the evidence; when it breaks, the evidence is owed again. Each move is a row on the standard's History. A college without the module proves the obligation by upload.
+
+## Whose bar counts
+
+An obligation can carry lines from three sources, and they count differently.
+
+| Source | Readiness and tasks | Proof Standard |
+| --- | --- | --- |
+| The agency's own list | Always | Always |
+| Proof's recommended checks | Only once the college adopts them | Never |
+| The college's own checks | Once confirmed | Never |
+
+**Proof's recommended checks** are off by default. An institutional admin turns them on for the college on Ethos configuration (`PUT /api/institution/yardstick-adoption`) and may exclude agencies, playbooks, or single requirements. A department can take its own exception (`projects.proofRecommendedChecks`). A playbook added after adoption waits until the admin saves again. The trend marks the day a change moved Readiness.
+
+**A college's own checks** (`/api/institution/college-checks`) start as drafts that count nowhere. A compliance officer, institutional admin, or department head can write one. A compliance officer or institutional admin confirms it, with a note that the agency's floor is still met.
+
+## Task links
+
+`task_requirement_links` ties a task, in `tasks` or `project_phase_tasks`, to every obligation it serves. `linkTaskRequirements` is the only writer, and it runs in the same transaction that makes the task. `GET /api/requirements/work` returns the open work tied to an obligation.
+
+## The task generator
+
+`generateRequirementTasks` writes a project's obligation tasks. They sit in no phase (`task_type = 'requirement'`), so they never hold a phase or Committee Review open.
+
+1. **Coverage.** A project linked to an agency itself, such as a self-study, covers the whole agency. Any other project covers only the obligations it works on: those it holds a gap, a section, a touched evidence request, or a hand-made task on.
+2. **Lines.** Each approved line that counts for the project makes one task. A part of an obligation that no line spells out gets a task by rule, such as *Name the policy that owns 10.7*.
+3. **Only what is missing.** A task is made only where the facts say the thing isn't held. Each task has a key, so running again makes nothing twice.
+4. **Closing.** When its fact lands, the task closes itself. If the fact is later lost, the same task reopens. A person can't tick it done; they can skip it with a reason.
+5. **Withdrawn and replaced.** A task whose line was set aside stays open and is marked withdrawn. A task by rule closes as replaced once a line names what it asked for, and its person moves to the new task.
+6. **Not needed.** Where an agency accepts any one listed record and one is shown, the tasks for the others close.
+
+The generator runs when a person is seated, when lines are approved, when a gap or section is added, after any write that moves a fact, and nightly at 06:00 UTC (`REQUIREMENT_TASK_CRON`). One run per project at a time.
+
+### Who gets a task
+
+A new task is unassigned and carries the role type it was made for. The project's owner or a lead names a seated member's share by an agency's top-level standard (`PUT /api/projects/:projectId/requirement-shares`), and that standard's tasks for the member's roles go to them. A task moved by hand is never taken back by a share. Only people on the committee can be assigned.
+
+An obligation task has no due date until someone holds it. It then takes the college's **A task is due** days.
+
+### Where a person works it
+
+Opening an obligation task on the Tasks tab unfolds the obligation's reading, narrowed to what the task asks for, with the acts of its kind beside it (`obligation-task-step.tsx`). The assistant's sheet on a project's page walks the person's own tasks through the same step (`your-tasks.tsx`). A snooze is kept on the person's own notice, so the Inbox and the sheet agree.
+
+## Method steps
+
+Each record test has a method that can explain a pattern and offer a next step, such as asking a department's chair to record determinations. No model writes either. Both are held back until an outside professional has signed the method; until then the panel reads *Method not yet reviewed*. A person sends a step (`POST /api/method-advice/:recordTest/send`). If the person it is for isn't on the committee, they are invited first and the task waits. A sent step closes when its record has nothing left to settle.
+
+## Committee seats
+
+- **Invitations.** `committee_invitations` holds an offer of a seat. The invited person has no seat or vote until they accept. The invitation stays open for the same Ethos window as a teaching invitation (`notifications.facultyInviteTtlHours`).
+- **Step-downs.** A member asks to step down with a reason and keeps the seat while it waits. The owner or a lead declines, acknowledges, or approves with a replacement invited and each open task's next person named. The seat and tasks pass only when the replacement accepts.
+- **Removal.** Removing a member is refused while one of their open tasks has no next person named.
+
+## Rules and gotchas
+
+- **Read the shared facts.** A new surface that says whether an obligation is met reads `RequirementFacts` and `obligationStanding`.
+- **Name the obligation when you make a task.** Pass it to `createTask` so the link is written with the task.
+- **Never close an obligation task by hand.** Change the fact, or skip it with a reason.
+- **Count obligations, not evidence requests.** Use `countedAsks.ts` for any figure.
+- **Keep the Proof Standard on the agency's bar.** Nothing Proof suggests and no college check may reach it.
+
+## Related pages
+
+- [Catalog pipeline and delivery](/engineering/areas/catalog-pipeline)
+- [Score family and the ICI](/engineering/foundations/score-family)
+- [Ethos](/engineering/areas/ethos)
+- [Teaching and faculty](/engineering/areas/teaching-and-faculty)

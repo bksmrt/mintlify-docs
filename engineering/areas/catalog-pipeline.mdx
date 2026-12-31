@@ -1,0 +1,269 @@
+---
+title: "Catalog pipeline and delivery"
+description: "How agency standards are fetched, checked, staged, and delivered to colleges, the run ledger that records every pass, the requirement checks, and the college's own copies."
+sidebarTitle: "Catalog pipeline"
+---
+
+The platform keeps one catalog of agency standards. A pipeline fetches each agency's published source, checks it, compares it with the catalog, and stages the differences for an operator to approve. Approved changes are then delivered to every college that holds the agency, as the college's own copy. Every pass, whatever started it, is a row in one run ledger.
+
+## Where things live
+
+| Concern | File or module |
+| --- | --- |
+| Run ledger rules | `shared/pipeline-run.ts` |
+| Run ledger tables | `shared/schema.ts::pipeline_runs`, `pipeline_run_steps`, `platform_clock_pauses` |
+| Writing runs and steps | `server/pipelineRuns.ts`, `server/pipelineRunContext.ts` |
+| The fetch gate | `shared/source-fetch-gate.ts` |
+| Source holds (one run per source) | `server/sourceHold.ts` |
+| Delivery service | `server/catalogSyncService.ts` |
+| Delivery as a run | `server/deliveryRun.ts`, `shared/delivery-order.ts` |
+| Delivery page and report | `server/deliveryReport.ts`, `shared/delivery-report.ts` |
+| Source repair | `server/sourceRepair.ts` |
+| Clocks on the desk | `server/platformClocks.ts`, `shared/platform-clocks.ts` |
+| Nightly sweep | `server/workers/sourceMonitorSchedule.ts`, `server/sourceMonitorRunner.ts` |
+| Catalog-against-source checks | `server/modules/catalog-source-check/*`, `server/modules/rule-page-check/*` |
+| Operator reports | `shared/operator-report-catalog.ts`, `shared/operator-reports.ts`, `server/operatorReports.ts` |
+| College copies | `shared/college-copies.ts`, `server/collegeCopies.ts` |
+| Requirement checks | `shared/requirement-checks.ts`, `server/requirementChecks.ts`, `server/requirementCheckJob.ts`, `server/requirementCheckClaims.ts`, `server/workers/requirementCheckSchedule.ts` |
+| Sampled batch approval | `server/catalogBatchSample.ts` |
+| A proposal's reach | `shared/proposal-reach.ts`, `server/proposalReach.ts` |
+| Requirement parts | `server/catalogRequirementParts.ts` (`catalog_requirement_parts`), `server/readingParts.ts`, `shared/requirement-split.ts` |
+| Parsers | `server/parsers/*`, registered in `server/parsers/index.ts`; `server/parsers/compares-catalog.ts` |
+| Source trust | `shared/source-trust.ts`, `server/sourceTrust.ts` |
+| Source editions and row-by-row staging | `shared/source-edition.ts`, `server/sourceEdition.ts`, `server/rowByRowRerun.ts`, `server/editionOffer.ts` |
+| Uploading a source | `shared/source-upload-types.ts`, `server/sourceUploadSync.ts`, `server/sourceUploadBody.ts` |
+| Meaning reading | `server/meaningReadingJob.ts`, `server/meaningReplies.ts`, `server/readingFindings.ts`, `server/workers/meaningReadingSchedule.ts` |
+| Expectation lines | `shared/requirement-expectations.ts`, `server/requirementExpectations.ts`, `server/requirementLinesDesk.ts`, `server/expectationReadingJob.ts` |
+| List force | `shared/list-force.ts`, `server/listForce.ts` |
+| Guidance and conditions | `server/guidanceLines.ts`, `server/conditionLines.ts`, `shared/requirement-condition.ts`, `server/collegeReviewScope.ts` |
+| Who a rule binds | `shared/who-binds.ts`, `server/who-binds/*`, `server/reachLines.ts`, `server/ruleCards.ts`, `server/ruleReading.ts`, `shared/college-facts.ts`, `server/collegeFacts.ts` |
+| Part of the Code a row rests on | `shared/row-rests-on.ts`, `server/catalogRowPart.ts` |
+| Restricted agencies | `shared/agency-restriction.ts`, `server/agencyRestriction.ts`, `shared/restricted-words.ts`, `server/restrictedEdge.ts` |
+| Content packs | `shared/regulatory-content-packs.ts`, `server/packCatalogRow.ts`, `server/packExpectations.ts` |
+| Renumbering and moved work | `shared/renumbering.ts`, `server/renumberingLines.ts`, `server/standardMove.ts`, `server/standardRetired.ts` |
+| Codes read by unit | `server/modules/rule-page-check/code-reader.ts` and the readers beside it |
+| A college's agencies and statutes | `shared/agency-applies.ts`, `server/collegeAgencies.ts`, `shared/statute-applies.ts`, `server/collegeStatutes.ts` |
+| Operators' work | `shared/operator-work.ts`, `shared/operator-holds.ts`, `server/operatorHolds.ts` |
+| Methods and their review | `shared/method-reviews.ts`, `server/methodWorkbench.ts`, `server/reviewerRoutes.ts` |
+| Contracts | `docs/design/operator-desk.md`, `docs/design/run-controls.md`, `docs/design/pipeline-reports.md`, `docs/design/manage-compliance.md`, `docs/design/catalog-requirements.md`, `docs/design/trusted-sources.md`, `docs/design/agency-hold.md`, `docs/design/operator-work.md` |
+
+## The run ledger
+
+`pipeline_runs` holds one row per run of a job. `pipeline_run_steps` holds its steps (one per source, or one per college for a delivery).
+
+| Job (`PIPELINE_JOBS`) | Shown as | What it is |
+| --- | --- | --- |
+| `source_sweep` | Source sweep | The nightly check of every monitored source |
+| `prove_agency` | Sync | An operator's Sync of one agency |
+| `ingestion` | Fetch standards | The older fetch-and-extract path, joined to the ledger |
+| `delivery` | Delivery | A sync of approved changes to colleges |
+| `source_repair` | Source repair | The keeper's proposal for one broken source |
+| `requirement_checks` | Obligation checks | The nightly list of catalog requirements due for a person's check |
+| `meaning_reading` | Meaning reading | A model's reading of what a source obliges an institution to do |
+| `expectation_reading` | What shows each obligation | Proposed lines for requirements that have none |
+| `who_binds_reading` | Who each new rule binds | A proposed answer on each new rule of a sorted book |
+
+Tables, routes and types say *requirement*. Every screen says *obligation*, and `scripts/__tests__/rm-obligation-word.ratchet.test.ts` holds the wording.
+
+A run records its trigger (`schedule`, `boot`, `catch-up`, `operator`, `approval`, `sync`, `retry`, `keeper`, `college`, `confirmed`, `upload`), its status (`queued`, `running`, `completed`, `failed`, `interrupted`, `stopped`), its per-stage counts, the app revision and instance that ran it, and a heartbeat. A run whose heartbeat goes silent is closed `interrupted`; a run whose work fails is `failed`.
+
+### Sync stages
+
+A Sync walks one agency through `fetch → gate → read → compare → stage`, then a `deliver` stage that sends only what an operator already approved and nothing has delivered yet. Approval and delivery stay separate acts.
+
+- **Gate.** `shared/source-fetch-gate.ts` judges every fetched copy against the operator's expectation (type, anchors) or the last good read. A rejected read counts as a failed fetch and the stored copy is kept. A PDF source that answers with a web page fails.
+- **Hold.** `server/sourceHold.ts` leases a source to one run at a time, across instances. A second run is refused with `SourceHeldError`.
+- **Source role.** Each of an agency's sources has a `source_role` (`shared/source-role.ts`). A `standards` source is read by the agency's parser and compared with the catalog. A `guidance` source is fetched, gated, stored and watched for change, but never read as requirements.
+- **Change cause.** A staged difference records whose change it is (`change_cause`): the agency's only where its source changed after the row was last verified, otherwise a corrected reading. Approval keeps it on the catalog row (`last_change_cause`), and each college's delivery History row says it.
+- **Trust.** Outside an operator's Sync, only a trusted source's copy is compared and staged. See [Source trust](#source-trust).
+
+### Parsers and agencies
+
+`server/parsers/index.ts` registers one parser per agency. `comparesCatalog` (`server/parsers/compares-catalog.ts`) decides whether a Sync compares an agency's text with the catalog: its `parserType` is `deterministic` and a module is registered for it. Accreditors, federal offices and state boards all take this one path. A parser's version is a hash of its source and the shared helpers it reads through.
+
+An agency with no parser is read by the AI extraction, and what it finds is staged for an operator. Nothing a model reads from a regulator is written into a college. The older regulatory pipeline that did so is retired, held by `server/__tests__/rgRegulatoryRetired.test.ts`.
+
+### Codes read by unit
+
+Some sources can't be fetched as a page. `codeReaderFor` (`code-reader.ts`) names the reader for an address, and the source monitor and Fetch standards both ask it.
+
+| Reader | Address names | Reads from |
+| --- | --- | --- |
+| `ecfr` | A CFR part or less | The eCFR API |
+| `usc` | A chapter, subchapter or section of the United States Code | The Law Revision Counsel's newest release point |
+| `tac` | A chapter of the Texas Administrative Code | The Secretary of State's portal, in the app's own browser |
+| `flbog` | A chapter of the Florida Board of Governors' regulations | The Board's page, then each regulation's PDF |
+| `nysed` | A part of 8 NYCRR | The Office of the Professions' pages |
+| `iac` | A part of the Illinois Administrative Code | The General Assembly's file repository |
+
+Each reader hands the monitor the unit's text, or a `304` while its version has not moved. The version is kept in `agency_standard_sources.etag` (for example `ecfr-api:<version>`). A Texas chapter is looked at once a week and read in full once a quarter. Virginia, Ohio, Oregon, Pennsylvania's State System and the Louisiana Board of Regents publish pages or PDFs a plain fetch can read, so they have an address parser only (`*-address.ts`).
+
+In a code, the section is the requirement and its numbered paragraphs (`99.7(a)(2)(iii)`) are its parts. The compare reads a section's own words through `ParsedStandard.statement`; a declared statement has no length limit. These readings are checked by rule (`sourceMarksRequirements`), so they don't wait on the edition step below.
+
+Parsers are registered for these offices:
+
+- **Federal:** FPCO, OHRP, FSA, FTC, OCR, ED, BIS, DDTC, HHSOCR, NIH, DOJ, ICE, FDA, NRC, DEA, OFCCP, EPA, USCIS, EEOC, DOL, OSHA, FAA, MARAD, DOD, NSF, HHS, NLRB, IRS and VA.
+- **State:** TXBON, THECB, SBEC, TWC, SCHEV, OBR, HECC, FLBOG, NYSED, PASSHE, BORLA and ICCB.
+
+An office may read several parts, each its own source. A Sync of one part changes only the rows that rest on that part. The part is read from the content pack's rule, or from `agency_standards_catalog.rests_on` once an operator names it (`PUT /api/admin/catalog/:id/rests-on`). Rows that rest on no known part are held and named in one note.
+
+### Uploading a source
+
+An operator can upload a PDF, Word (`.docx` or `.doc`), TXT or HTML file as a source's copy. The fetch gate judges it first. A file that passes becomes the source's copy, the monitor stops fetching its address, and a Sync with trigger `upload` reads it. `POST /api/admin/agencies/:agencyId/sources/from-file` adds a new source the same way. An agency no parser reads still goes through the older extraction.
+
+### Source trust
+
+A source is **Trusted**, **Not trusted** or **Suspended** (`shared/source-trust.ts`). `setSourceTrust` is the only writer, and every change is a History row.
+
+- An uploaded file starts Not trusted.
+- A failure of the source's own (a read the gate refused, a page in place of the document, a copy with no numbered item) suspends it.
+- A clean Sync trusts a suspended source, an uploaded copy, or a part added when an operator named it. It never undoes an operator's own Not trusted.
+- An operator changes trust with a reason (`PATCH /api/admin/agency-sources/:id/trust`).
+
+The night's sweep compares only trusted sources. On the Review Desk, a Sync from a source that isn't trusted is decided proposal by proposal, never in one act.
+
+### Editions and row-by-row staging
+
+A Sync proposes its changes row by row only when the reading may be relied on (`rowByRowMay`):
+
+- the agency's reading is on the hand-checked list (`checked-readings.ts`), or
+- the reading is checked by rule, or
+- an operator has tied the copy to the edition in force (`PUT /api/admin/agency-sources/:id/edition`) and the meaning reading has read the copy whole.
+
+Otherwise the Sync stages one note saying what is missing. Once the hold clears, `rowByRowRerun.ts` runs that Sync again by itself.
+
+### Requirement parts
+
+The numbered paragraphs a source prints inside one requirement, or the several things the meaning reading finds in it, are kept under its catalog row in `catalog_requirement_parts`. They are staged as `proposed_parts` on `catalog_staging_entries`. An operator may join, split, demote or promote them before approving. A part is never a catalog row and weighs nothing in a score.
+
+### Run controls
+
+An operator can stop or pause a live run (`RUN_CONTROLS`), resume it, re-run from the read, retry failed colleges, or choose colleges for a delivery. The routes sit under `/api/admin/pipeline-runs/:runId/*`. The run checks its `control` column between sources and stages.
+
+## Delivery
+
+Every sync to colleges, whichever door started it, goes through `executeSyncWithAudit` (`server/catalogSyncService.ts`) and opens a `delivery` run with one `deliver` step per college. Colleges are processed by name and standards in catalog order (`shared/delivery-order.ts`). Each delivery writes a `catalog_delivered` row on the college's own standard History.
+
+### Renumbering
+
+When an agency renumbers, each old catalog number gets one line in `standard_renumberings`: a successor, or none. `shared/renumbering.ts` suggests a successor only where the old requirement's words plainly sit in one new requirement; it never calls a model. Every other line waits on an operator's choice, and *Confirm the crosswalk* (`POST /api/admin/agencies/:agencyId/renumbering/confirm`) is off until every line has one. Only confirmed lines move work.
+
+On delivery, `server/standardMove.ts` moves everything a college holds on the old number (requirements, policy, course and program links, gaps however they name the standard, evidence asks, tasks, narrative sections, walks) to the successor, keeping dates, owners and status, and writes one `standard_moved` History row. A delivery doesn't send a row to a college that holds it while its crosswalk line has not run.
+
+A standard retired with no successor stays live at a college that holds work on it, marked `standards.retired_by_agency_at` (`server/standardRetired.ts`). The college can *Move to…* another standard or *Close the work*, each with its History row. The delivery step counts what it retired (`pipeline_run_steps.standards_retired`).
+
+The delivery's page is `/admin/runs/:id`. Its CSV, Excel, and PDF export uses the shared report foundation.
+
+## College copies
+
+A college holds its own copy of each standard of each agency it confirmed. `shared/college-copies.ts` decides a copy's standing:
+
+- **To acknowledge**: a delivered change nobody at the college has acknowledged yet.
+- **Behind**: the copy is older than the catalog's version.
+- **Current**: otherwise.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/college/agencies` | The college's agencies and how each stands |
+| `GET /api/college/copies` | The college's copies |
+| `GET /api/college/deliveries` | Deliveries that reached the college |
+| `POST /api/college/deliveries/acknowledge` | Acknowledge several delivered changes at once |
+| `POST /api/college/agencies/:agencyId/sync` | Pull an agency that is behind (trigger `college`) |
+| `GET /api/standards/:id/copy`, `POST /api/standards/:id/acknowledge` | One standard's copy and its acknowledgement |
+
+A college member can report a requirement that looks wrong (`POST /api/college/requirements/:catalogEntryId/report`). The report is stored and read by the nightly requirement checks, never sent to an operator at the click.
+
+A college's agencies follow the facts on its Institutional Profile (`shared/agency-applies.ts`). `reconcileCollegeAgencies` runs on every save of a fact: it confirms an agency the facts give, and switches off one the facts brought and no longer give. It never switches off an agency that a content pack, a firm engagement or a person added.
+
+The college's standards routes answer a college member from its copies, through `overlayCollegeCopies`. Confirming an agency delivers its standards at once (trigger `confirmed`). Institutional admins and compliance officers read the Manage Compliance page (`/manage-compliance`); the agency page reads the college's copies for them.
+
+### Federal statutes
+
+A college's federal statutes follow its Institutional Profile: Title IV participation and its control type (`shared/statute-applies.ts`). `reconcileCollegeStatutes` holds a statute that applies, switches back on one that applies again (keeping its progress and owner), and switches off one that no longer applies, never deleting it. It runs at setup's sync, on every profile save that changes either fact, and wherever statute deadlines are read, so a statute added to the platform catalog reaches colleges already set up. Each change is a History row. `GET /api/college/statutes` and `/preview` serve Manage Compliance's *Federal statutes* leaf and the profile's preview before a save.
+
+A statute that does not apply to a college goes through the compliance exception path (a statute exception moves no points and needs an end day). While it stands the statute is off the Compliance calendar and the score; when it lapses the college's statutes are reconciled again.
+
+## What a requirement expects
+
+A requirement's expected lines say what shows it. Each line has a kind and a source, and lives in `catalog_requirement_expectations`, keyed by agency and number.
+
+| Kind | Shown as | What it names |
+| --- | --- | --- |
+| `control` | Policy | The policy that owns the requirement |
+| `evidence` | Record | A record that shows it |
+| `assertion` | Self-study | What the self-study says |
+
+The source is `agency_list` (the agency's own printed list, quoted), `suggested` (a model's), `pack` (a content pack's) or `operator`. `origin_source` keeps where a line came from when an operator rewords it.
+
+The nightly `expectation_reading` job proposes lines for requirements that have none, and for new or changed requirements waiting on the Review Desk. An operator approves a requirement's lines once. Nothing reaches a college before that. Approved lines make each project's tasks; see [Obligations and tasks](/engineering/areas/obligations-and-tasks).
+
+**List force.** An operator confirms how an agency's lists count, by quoting the agency's own words, once per edition (`agency_list_forces`). *One accepted way* means any one listed record shows the requirement. *Required* means every listed record must be shown. Until it is read, the list counts as Required and an obligation with a listed record never reads *Proven*.
+
+**Content packs.** A pack's rule resolves to a row of its agency (`resolvePackCatalogRow`), following a confirmed crosswalk line. Its controls and evidence are proposed as `pack` lines on that requirement. Where several packs land on one requirement, their lines are merged and each names its pack.
+
+## Whom a requirement applies to
+
+Three facts can take a requirement out for a college. Each is confirmed by an operator or answered by the college, never decided by words in code.
+
+- **The agency's own condition.** The meaning reading stages a requirement's condition in the agency's words. An operator says what it reads: a program level under the agency's review, a fact only the college can answer, one part only, or nothing that limits it. A college answers once per agency which program levels the agency reviews (`PUT /api/college/agencies/:agencyId/review-scope`), or answers a single requirement (`PUT …/requirement-answers/:number`). Until it answers, the requirement counts.
+- **Who a rule binds.** For seven state agencies (`WHO_BINDS`: FLBOG, HECC, OBR, SCHEV, THECB, TWC, TXBON), each section of the book has one line saying which kinds of college it binds, no college, or that it only defines terms. The nearest answer wins: a rule's own before its section's. Kinds are a closed list (`COLLEGE_KINDS`).
+- **Programs a college takes part in.** A rule may bind only a college that takes part in a named program. A college describes itself once (`GET`/`PUT /api/college/description`), and one answer covers every rule that turns on the same fact, whichever agency wrote it.
+
+A requirement that doesn't apply leaves both scores and is named where the scores are explained.
+
+## Restricted agencies
+
+An operator can restrict an agency with a reason (`PUT /api/admin/agencies/:id/restriction`). Its standards stay stored and leave by no door.
+
+- No fetch, Sync, reading or delivery runs for it.
+- The model router refuses any prompt that holds its wording. The wording is found by the words themselves, so a caller doesn't have to tag it.
+- A college that holds the agency keeps its work by requirement number and reads *Restricted · wording not shown*.
+- `server/restrictedEdge.ts` checks every JSON answer to a college or a firm for restricted passages copied into the college's own records.
+
+`agency-restriction-census.test.ts` and `agency-restriction-college-census.test.ts` hold every reader to it. The seed may restrict an agency the first time it meets it; after that only an operator changes it.
+
+## Requirement checks
+
+A person checks catalog requirements against their source, a few each night, in an order set by one versioned rule. The requirement is what is checked; the standard is its source.
+
+- **The rule.** `shared/requirement-checks.ts` weighs named signals, each a strength from 0 to 1: a college flag, an edition recorded, a project opened, work tied, a date within six months, how many colleges hold it, a recent failed sample on its agency, the last check run out, delivered before it was checked, and the two readings of its source disagreeing. The rule is stored in `requirement_check_rules` and changed only by a person with a reason. A random share (5%, at least two) is drawn from what the rule passed over, to measure what the signals miss.
+- **The nightly job.** `server/requirementCheckJob.ts` runs at 04:30 UTC (`REQUIREMENT_CHECKS_CRON`), after the source sweep, as a `pipeline_runs` row of job `requirement_checks`. It has no in-process fallback. It is one of the platform clocks on the desk.
+- **Recording a check.** An outcome is `right`, `wrong_words`, `wrong_number` or `missing`, and a wrong one names its cause (`reading_corrected` or `agency_changed`). A right reading marks the catalog row `verified`; a wrong one `unverified`. Open college flags on the row are answered and their reporters told.
+- **Held like an approval step.** Whoever opens a check holds it for 24 hours (`requirement_check_claims`). They can delegate it to another operator. Two hours before it is due they are reminded; past due it escalates to every operator, and any of them may take it. The reminder and escalation sweep runs with the five-minute approval sweep. Each act is a History row.
+- **Routes.** `/api/admin/requirement-checks` (list, record, run), `/entry/:catalogEntryId` (the check's view, hold, open, snooze, delegate, take), `/learning` and `/learning/replay`, and `/api/admin/requirement-check-rule`.
+
+### Sampled batch approval
+
+A sync's batch on the Review Desk can be approved by sample (`server/catalogBatchSample.ts`, `catalog_batch_samples`). Removals, structure changes, figures, items the two readings differ on, and anything that is not a requirement's words are always shown and decided one at a time. So is every proposal from a source that isn't trusted; a source that loses trust undoes the sample. A sample of the rest is drawn across the source's sections at a size the agency's last samples earned. A sampled proposal checked right is approved by that check. One checked wrong fails the sample: the rest go back to one at a time, and the agency's next sample is the whole batch. When every sampled proposal is right, the rest are approved in one act.
+
+### A proposal's reach
+
+Each staged proposal on the Review Desk says how far it reaches (`GET /api/admin/catalog-staging/reach`): the colleges holding a copy of the requirement and how many have open work tied to it, or, for a new requirement, the colleges it reaches once approved. Colleges holding their own threshold on a requirement are named, so a moving figure can be held up with them.
+
+### Two readings
+
+Beside the parser's structure reading, a model that is never shown the parser's reading lists every obligation a source places on an institution, in the agency's own words. Code holds every quote to the copy word for word. `compare-readings.ts` lays the two readings side by side, item by item.
+
+- **When it runs.** The reading runs as its own run after an operator's Sync completes, and nightly at 05:00 UTC (`MEANING_READING_CRON`) for every source whose copy changed. A night stops at 600 asks (`MEANING_READING_NIGHT_CAP`), and holds the rest when more than half of its asks fail.
+- **What it costs.** Replies are kept per run of words, prompt version and model (`catalog_meaning_replies`), so an unchanged copy asks no model.
+- **What it stages.** What an agency prints under an item becomes one guidance line for that item. A condition becomes one condition line. Several things in one item become proposed parts. An operator decides each; approved guidance is kept in `catalog_requirement_guidance` and binds no one.
+- **What it never does.** Its silence never stages a removal, and it never writes a catalog row.
+
+Both readings are measured against hand-labelled reference sets (`__fixtures__/reference/`, `reference-score.ts`, `meaning-score.ts`, `scripts/meaning-reading-score.ts`).
+
+## The operator desk
+
+Operators work the pipeline from `/admin/sync-station`, `/admin/catalog`, `/admin/catalog/review`, `/admin/source-monitoring`, `/admin/parsers`, and `/admin/methods`.
+
+- **Clocks.** `GET /api/admin/platform-clocks` lists the platform's clocks (`source_sweep`, `catalog_backfill`, `parse_queue`, `requirement_checks`, `meaning_reading`, `expectation_reading`). Run now, Pause, and Resume each write a History row.
+- **Source repair.** When a source breaks, `server/sourceRepair.ts` reads candidate addresses through the fetch gate and proposes one. An operator approves it with Use this address, or snoozes it.
+- **Work.** The Sync Station's **Work** tab (`GET /api/admin/work`) lists every open item across the desks with who holds it: failed runs, broken sources, a Sync's proposals, checks, late invoices, billing acts, terms running out, and a reviewer's disagreement. `placeHolds` gives each item a holder by rule: whoever started it, else the named lead for its kind, else the operator with the least open work. A pass runs within seconds of a run closing, and every ten minutes as a backstop (`OPERATOR_HOLD_CRON`). An operator can delegate an item, share it, or set the leads.
+- **Methods & Playbooks.** `/admin/methods` shows each record test's rule scored against its judgment cases (`shared/judgment-cases/`) and the state of its review. Only an outside reviewer can sign a method. An operator invites the reviewer, who holds a time-limited place that reads no college (`shared/reviewer-place.ts`) and answers each case before seeing Proof's answer. A second operator confirms the reviewer's credentials. Until a method is signed, colleges see the test's facts and no pattern or next step. An operator can suspend a signature at once, and a rule change that alters any signed answer holds it back.
+- **Reports.** Nine operator-only reports open at `/admin/reports/:id`: `pipeline-runs`, `source-health`, `catalog-provenance`, `review-queue`, `upgrade-interest`, `index-both-ways`, `check-learning` (each check signal's hit rate, and a proposed rule replayed beside the one in force), `method-learning` and `founding-partners`. Operators can save, share, and schedule them like college reports.
+
+## Related pages
+
+- [Obligations and tasks](/engineering/areas/obligations-and-tasks)
+- [Reporting](/engineering/areas/reporting)
+- [Tenancy and authentication](/engineering/foundations/tenancy-and-auth)
+- [Integrations internals](/engineering/areas/integrations-internals)

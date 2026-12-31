@@ -1,0 +1,123 @@
+---
+title: "College domain and guests"
+description: "Name and prove your college's email domain, see what it blocks, and let in a guest or an auditor from outside it."
+sidebarTitle: "College domain"
+---
+
+A college has one email domain on record. People join the college only with an address at that domain. Single sign-on reads the same record, so you prove the domain once. People outside the domain come in as [guests](#let-in-someone-outside-the-domain).
+
+Consulting firms and Proof operators are outside this rule. A firm's SSO connection keeps its own list of domains (see [Configure SSO](/sso/configure#a-firms-domains)).
+
+## Name your domain
+
+When someone sets up a new college, Proof names the domain of that person's own address. If the address is at a public mailbox such as `gmail.com`, no domain is named. An institutional admin can name or change it:
+
+<Steps>
+  <Step title="Open the profile">
+    In the sidebar, click **Institution Profile**, then **Edit Profile**.
+  </Step>
+  <Step title="Enter the domain">
+    In **Domain**, enter the domain your college's email uses, such as `acme.edu`. It must be the domain your own address is at.
+  </Step>
+  <Step title="Save">
+    Click **Save Changes**. The domain reads **Waiting on DNS**, and the profile shows one TXT record.
+  </Step>
+</Steps>
+
+Every member can read the domain on the profile. Only an institutional admin can change it.
+
+<Note>
+  Until a domain is named, the row reads **Not named** and anyone invited can join.
+</Note>
+
+## Prove it with a DNS record
+
+Hand the TXT record to your IT office:
+
+```text
+TXT    _bksmrt-sso.acme.edu
+Value  bksmrt-sso-verify=<token>
+```
+
+Proof also accepts the record at `acme.edu` itself, and the value can sit inside a longer TXT record.
+
+Proof checks the record once a day for 30 days after you name the domain. An institutional admin can click **Check now** at any time, including after the 30 days. Under the button, **Last checked** says when Proof last read it.
+
+| Standing | What it means |
+| --- | --- |
+| **Waiting on DNS** | The domain is named and its record is not found yet. The rule already holds: people join only at this domain. Changing the domain starts a new record. |
+| **Proven** | Proof found the record. To change a proven domain, ask Proof's support. |
+
+Only one organization can hold a proven domain.
+
+## What the domain blocks
+
+Once a domain is named, Proof refuses an address outside it wherever someone would join the college:
+
+- Sending an invitation from **Users & Roles**, and accepting one.
+- A first sign-in through the college's SSO connection.
+- A new user from Directory Sync.
+- Changing a member's email address to one outside the domain. When Directory Sync sends such an address, Proof keeps the old address and applies the rest of the update.
+- A Proof operator adding an account to the college.
+
+The refusal names the domain, for example "Acme University's accounts are at @acme.edu." Proof writes each refusal on the college's History with the email domain only, not the whole address.
+
+People who were members before the domain was named keep their access.
+
+## Let in someone outside the domain
+
+A guest place lets an adjunct, a consultant, or an outside auditor read named projects until a date, without joining the college. Only an institutional admin can invite one.
+
+| | Reads | Comments | Edits |
+| --- | --- | --- | --- |
+| **Guest** | The projects named on the place | Yes: comment, reply, like, and attach a file to their own comment | No |
+| **Auditor** | The projects named on the place | No | No |
+
+<Steps>
+  <Step title="Open the invitation">
+    In the sidebar, click **Users & Roles**, then **Invite user**. Under **Invite as**, choose **Guest** or **Auditor**.
+  </Step>
+  <Step title="Enter the address">
+    Enter the person's email address. An address at your college's own domain is refused; invite that person as a member.
+  </Step>
+  <Step title="Say what, until when, and why">
+    In **Reads**, add at least one project. In **Until**, pick the last day, at most 24 months away. In **Why**, give the reason.
+  </Step>
+  <Step title="Send it">
+    Click **Send for approval**. If your college turned approval off for guests, the button reads **Send invite** and the place opens at once.
+  </Step>
+</Steps>
+
+Approval goes to your college's existing approval chain. A college with no general approval policy has one institutional admin decide, never the person who asked. An auditor's place always needs approval.
+
+Your Ethos sets where each invitation starts: how long a place lasts, what it gives, and whether a guest needs approval. An invitation that goes past your default is allowed, and the form says so.
+
+Open places are listed with your people in **Users & Roles**, each stamped **Guest** or **Auditor** with its projects and last day. A place ends by itself after its last day.
+
+A guest has no sidebar. After signing in they land on their first project, and the header holds their projects, their last day, and **Sign out**.
+
+<Note>
+  Proof does not email the guest. Tell them to sign in with the address you invited. A person who already belongs to a college or an active consulting firm on Proof cannot hold a guest place.
+</Note>
+
+## Your college's own address
+
+Proof can give each college its own web address, `<college>.<Proof's domain>`. This applies only where your Proof operator has turned college addresses on. When it is on:
+
+- Everyone signs in at the `app.` address. Members then land on their college's address. Consultants and Proof operators work at `app.`.
+- One sign-in covers all of these addresses.
+- A college's address lets in only its members and its guests. Anyone else sees **Nothing here**, the same answer as for an address no college holds.
+- If a college's address changes, the old one redirects to the new one.
+- A change sent from a page at another address is refused: "This change was sent from another address, so it was not made."
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="SSO overview" icon="key" href="/sso/overview">
+    How single sign-on works, and who can set it up.
+  </Card>
+
+  <Card title="SSO roles and sessions" icon="users" href="/sso/roles-and-sessions">
+    How roles are assigned and how long a session lasts.
+  </Card>
+</CardGroup>

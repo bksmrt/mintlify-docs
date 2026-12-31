@@ -1,0 +1,110 @@
+---
+title: "Addresses, domains, and guests"
+description: "How a college gets its own web address, whose email may join it, and how guests, auditors, and method reviewers are let in without becoming members."
+sidebarTitle: "Addresses and guests"
+---
+
+Three separate rules decide who reaches a college. Its **address** decides where it is opened. Its **domain** decides whose email may join. A **guest place** lets in someone from outside without making them a member. This page covers each, and the boundary that holds guests to what they were given.
+
+## Where things live
+
+| File | Purpose |
+| --- | --- |
+| `server/collegeHost.ts` | The one reader of a request's host: college label, cookie domain, sign-in address |
+| `server/addressBoundary.ts` | Who a college's address lets in, and where a person lands |
+| `server/collegeLabel.ts`, `shared/college-label.ts` | Labels made from a college's name, and its old addresses |
+| `server/oldAddressRedirect.ts` | An old address sent to the current one |
+| `server/sameAddressWrites.ts` | A write accepted only from the address it was made on |
+| `server/proofHostRouting.ts`, `server/proofOrigins.ts` | The split between the marketing site and the app |
+| `server/collegeDomain.ts`, `shared/college-domain.ts` | A college's own email domain |
+| `server/operatorAccess.ts` | Who may be a platform operator |
+| `server/guestPlaces.ts`, `shared/guest-place.ts` | Guest and auditor places |
+| `server/guestBoundary.ts`, `shared/guest-boundary.ts` | What a request from a guest may reach |
+| `server/reviewerPlaces.ts`, `server/reviewerRoutes.ts` | A method reviewer's place and routes |
+| `server/gateAnswer.ts` | The tenant gate's answer, kept for everything behind it |
+
+## College addresses
+
+`APP_BASE_DOMAINS` turns college addresses on. Until it is set, the first label of a host is looked up as a college and the rules below don't apply. Once it is set:
+
+- **A host names a college only as `<label>.<base domain>`.** The bare domain, a deeper host, and any other host name no college. Labels such as `app`, `www`, and `api` are reserved.
+- **Sign-in happens at `app.<base domain>`.** A sign-in started on a college's address goes there and returns to the page it left.
+- **One cookie covers every address.** It is named `proof.sid` and set on the base domain. Before the setting it is `connect.sid`, on one host.
+- **The address is a boundary.** Only the college's members and its guests may enter. Operators and firm consultants work on `app.` and choose the college there.
+- **One refusal for every address that isn't yours.** An address no college holds and one you may not enter answer the same way, and neither names a college.
+- **Writes come from their own address.** A browser write whose `Origin` (or `Referer`) names another host is refused with `403 cross_address_write`. A request that names neither is left to its route's own check.
+
+### Labels
+
+Every college gets a label from its name when it is created. It is lowercase, 63 characters at most, unique, and never reserved. A changed label is kept in `college_old_addresses`, so old links redirect, including public catalog links. A label one college once held is never given to another.
+
+A label is only an address. What makes a college a tenant is finished setup (`tenantOfProfile`).
+
+### Links in email
+
+A link in an email carries the college it is about (`shared/college-link.ts`). The app opens it at that college: a member goes to the college's address, and a consultant or operator is switched to it. Every notification keeps its college in `notifications.institution_id`, read from the notice, the request, or the record it names (`server/noticeCollege.ts`). `scripts/__tests__/notice-college.test.ts` fails when a direct insert doesn't say which college it is about.
+
+## A college's email domain
+
+A person joins a college only with an email at the college's domain. `college_domains` holds one domain per college, with a standing of `waiting`, `proven`, or `revoked`.
+
+- The founder's own email names the domain. A public mailbox names none.
+- The college proves it with a DNS record. The worker checks a waiting domain nightly for 30 days.
+- The rule holds while the domain waits. A revoked domain refuses new members and removes no one.
+- A college with no domain on record is not asked.
+
+Every door that adds a person calls `collegeDomainRefusal`: invitations, their acceptance, SSO sign-in, directory sync, and the operator's grant. Operators and firm members are outside the rule.
+
+An account belongs to one college. `server/oneCollegeAccount.ts` refuses every door that would give it a second.
+
+## Platform operators
+
+Only an account at one of Proof's own domains may hold the operator role. The default is `proofeducation.com`; `OPERATOR_EMAIL_DOMAINS` replaces it. The match is exact, never a subdomain.
+
+A new database has no operator to grant the role. When the address in `FIRST_OPERATOR_EMAIL` signs in with a verified email and no active operator exists, that account becomes the operator, with a History row. Once any active operator exists, the setting does nothing.
+
+## Guest places
+
+A guest place is a row in `guest_places`, kept apart from `user_institutions`. A guest is never a member, so nothing that lists a college's people lists guests.
+
+| Kind | May do |
+| --- | --- |
+| `guest` | Read the projects named, comment, reply, like, and attach a file to their own comment |
+| `auditor` | Read the projects named and their discussion. Nothing else. |
+
+Every place names its projects and its last day, up to 24 months. It never holds an institutional administrator's role, and never an address at the college's own domain. The college's defaults for length, scope, and approval are Ethos settings. An invitation may depart from them, and the place says so.
+
+A place that needs approval waits on the college's approval chain as the `guest_access` kind. See [Approvals framework](/engineering/foundations/approvals-framework). The worker ends lapsed places nightly, and the date is also checked on every request.
+
+### The guest boundary
+
+A guest's requests carry the college's row scope, so row-level security alone would show them everything. `guestBoundary` runs right after the tenant gate and denies by default. It allows:
+
+- Their session and their own notifications.
+- Reads under `/api/projects/:id` for a project in their place, and only the leaves named in `GUEST_PROJECT_LEAVES`.
+- The discussion and the on-screen History of those projects.
+
+<Warning>
+  A new project route is closed to guests until you add its leaf to `GUEST_PROJECT_LEAVES` with a test. Read the route first: it must hand back only that project's data.
+</Warning>
+
+## Method reviewers
+
+A method is how Proof reads one kind of record against an obligation, such as the faculty roster. An accreditation professional from outside Proof signs it off. A reviewer holds the same kind of place, with the platform as its tenant and no college on it.
+
+- An operator invites the reviewer from the **Methods & Playbooks** page (`/admin/methods`), naming the methods and standards.
+- An address at one of Proof's own domains is refused.
+- The reviewer reaches only the routes under `/api/reviewer` and their own session. Their database scope is `none`, so a query reads no college's rows.
+- Until a method is signed, colleges don't see its pattern or its suggested next steps.
+
+`scripts/__tests__/reviewer-reach.test.ts` lists every route open to a reviewer.
+
+## Firms before acceptance
+
+A firm that has proposed an engagement sees a college's name, state, and type until the college accepts, and can mention no one there. `server/collegeBeforeAcceptance.ts` is the one place that decides this.
+
+## Related pages
+
+- [Tenancy and authentication](/engineering/foundations/tenancy-and-auth)
+- [Hosting and deployment](/engineering/foundations/hosting-and-deployment)
+- [Approvals framework](/engineering/foundations/approvals-framework)

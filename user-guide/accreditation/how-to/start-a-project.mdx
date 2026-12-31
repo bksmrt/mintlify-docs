@@ -1,6 +1,6 @@
 ---
 title: "Start an accreditation project"
-description: "Create a new project from a regulatory change or from scratch to manage accreditation work."
+description: "Create a project on its own page or from a regulatory change, keep it as a draft, and send it for approval."
 sidebarTitle: "Start a project"
 ---
 
@@ -11,7 +11,8 @@ This guide shows you how to create a new project in Proof. Projects let you orga
 You need one of the following to start a project:
 
 - A regulatory change you want to respond to. You can start a project directly from the **Regulatory Intelligence** screen.
-- A clear initiative name and type if you are creating a project from scratch on the **Projects** screen.
+- A gap or deadline on **Needs Attention**. Choose **Start a project…** from its **⋯** menu, and the new project page opens with the details filled in.
+- A name, a type, and a department, if you are creating a project from scratch.
 
 ## Start a project from a regulatory change
 
@@ -41,28 +42,23 @@ You need one of the following to start a project:
     The recommended option is marked with a **Recommended** badge. Click the card you prefer. A checkmark appears on the selected card.
   </Step>
   <Step title="Review and confirm project details">
-    In the **Project Details** card, review the pre-filled fields:
+    In the **Project Details** card, review the pre-filled fields, such as **Initiative Name**, **Initiative Type**, **Department**, the linked regulatory change, and **Description**. Every project names its department. Edit any field as needed. If the initiative name already exists, Proof warns you and blocks creation.
 
-    - **Initiative Name**
-    - **Initiative Type**
-    - **Department** (optional)
-    - **Linked to:** (pre-set to the regulatory change)
-    - **Description**
-    - **Primary Objective**
+    If your college's Ethos asks new work to name a strategic objective, choose one in **Strategic objective it serves**. When the Ethos requires it, you can't continue without one. When it only suggests one, you can leave it as **None**.
 
-    Edit any field as needed. If the initiative name already exists, Proof warns you and blocks creation.
+    Click **Continue to Review**.
   </Step>
-  <Step title="Select a governance model">
-    On the final review screen, choose a **Governance model** from the dropdown:
+  <Step title="Check the governance model">
+    The review step shows the **Governance model** the project starts on, from your college's Ethos (or your department's approved exception):
 
     - **Consensus**: every required reviewer must weigh in
     - **Parliamentary**: quorum and majority of votes cast decide
     - **Consultative**: input is advisory; the lead records the outcome
 
-    Proof suggests a default based on your institution's ethos, but you can change it before the first committee vote.
+    If your college lets projects ask for an exception, you can use a different model: click **Ask for a different model…**, choose the model under **Ask for**, and give a reason. The ask is sent with the project and decided by the people the line names. The project changes model only if they approve before its committee's first vote.
   </Step>
-  <Step title="Create the project">
-    Click **Create Project**. Proof creates the project, initializes its phases, and opens the project detail screen.
+  <Step title="Submit or create">
+    For a compliance project, click **Submit for approval**. For any other type, click **Create Project**. See [Compliance projects go through approval](#compliance-projects-go-through-approval).
   </Step>
   <Step title="Set up the team (optional)">
     If you are the project owner or lead, the team setup wizard opens on the project detail screen. Assign members to roles to generate tasks automatically, or close the wizard to add team members later.
@@ -71,58 +67,70 @@ You need one of the following to start a project:
 
 ## Start a project from scratch
 
+A new project is made on its own page. It looks like a project's page, with placeholders where the values will stand.
+
 <Steps>
-  <Step title="Open the Projects screen">
-    Click **Projects** in the sidebar. If this is your first project, click **Enter the First Project** in the empty state.
+  <Step title="Open the new project page">
+    Click **Projects** in the sidebar, then click **Enter a project**.
   </Step>
-  <Step title="Open the creation dialog">
-    Click the **Enter a Project** button at the top of the screen.
+  <Step title="Name it and choose its type">
+    Type over **Name the project**. Then click **Type** and choose **Compliance**, **Curriculum**, **Faculty**, **Scheduling**, or **General**. You see only the types your college's modules include.
   </Step>
-  <Step title="Fill in the project details">
-    Complete the form:
+  <Step title="Fill in the line of details">
+    Each detail is a menu under the title:
 
-    - **Initiative Name**: a unique name for the project
-    - **Initiative Type**: choose from Compliance, Curriculum, Faculty, Scheduling, or General
-    - **Department**: required for Curriculum and Faculty projects; optional for others
-    - **Link to Entity**: optionally link to a compliance rule, policy, regulatory change, or audit cycle
-    - **Description**: scope and goals
-    - **Primary Objective**: helps Proof generate accurate timeline recommendations
+    - **Department**: required for every project. It starts on your own department. An institutional admin can click **+ Add a department** in the menu; anyone else asks an admin to add one.
+    - **Agency**: on a compliance project, the accreditor whose standards it answers to. If your college has one confirmed accreditor, it is filled in for you.
+    - **Serves**: appears when your college's Ethos asks new work to name a strategic objective.
+    - **Relates to**: the record it answers. A compliance project can relate to a regulatory change, policy, compliance rule, or review cycle. A general project can relate to a policy.
   </Step>
-  <Step title="Analyze feasibility">
-    Click **Analyze Feasibility**. Proof generates timeline variants for you to compare.
+  <Step title="Check the description">
+    Proof writes a one-sentence description from your choices and keeps it up to date with them. Edit it to make the words your own. If you clear it, it stays empty.
   </Step>
-  <Step title="Choose a timeline variant">
-    Review the three timeline options. Each card shows:
+  <Step title="Check the due date">
+    The **Due** tile offers three timelines for the project's type, plus **Custom date…**. It starts on the timeline that suits the project's priority, and avoids ending after the day the project answers to. Choose another from the menu if you need to.
+  </Step>
+  <Step title="Check the committee model">
+    The **Committee** tile shows how the committee decides, from your college's Ethos or your department's approved exception. If your college lets projects ask for an exception, click **Ask for another…**, choose the model, and give a reason.
+  </Step>
+  <Step title="Submit or create">
+    Click **Submit for approval** for a compliance project, or **Create project** for any other type. If something is missing, the line under the button says what, for example "Still needed: a name and a department".
 
-    - timeline in days
-    - risk level
-    - estimated effort
-    - key milestones
-    - resource requirements
-    - considerations
-
-    Click the card you want, then click **Continue with Selection**.
-  </Step>
-  <Step title="Review and create">
-    Review the project summary, confirm or change the **Governance model**, then click **Create Project**. Proof creates the project and opens the **Project Created Successfully** dialog.
-  </Step>
-  <Step title="Set up the team (optional)">
-    Click **Set Up Team** to assign roles and generate tasks automatically. Click **Skip for now** if you want to add team members later from the project detail screen.
+    The page you are on becomes the project.
   </Step>
 </Steps>
 
+### How the priority is set
+
+You don't choose a project's priority. Proof sets it from the highest of what the project answers to: a linked regulatory change's impact, a gap's severity, or an agency deadline. It reads **Medium** until something is linked. Rest on the priority stamp to see why it reads as it does.
+
+### Drafts
+
+Proof saves your work as a draft as you type, once the project has a name. Only you can see it.
+
+- Your drafts are listed above the project list under **Your drafts**. Choose **Open** to carry on, on any device, or **Discard…** to delete one.
+- A draft left untouched is cleared after a number of days your college sets in its Ethos (30 by default). Proof tells you in your Inbox before it clears one.
+
+## Compliance projects go through approval
+
+Every compliance project goes through your college's approval route before its work starts. When you click **Submit for approval**, Proof sends it and tells you who it waits on.
+
+Until your college writes its own route, Proof uses **Default — Compliance project approval**. It has one step, decided by whoever the request names: the owner of the policy it reviews, else the project's lead or owner, else its department's dean, else an institutional admin or compliance officer. You never approve your own request. An institutional admin can edit the route in the Approval Studio.
+
+If the project was started from a draft policy or regulatory change, that record goes into force only once the project is approved. If the project is declined, the record stays a draft.
+
+If Proof can't send the request, for example because no approver can be found, the project waits as a proposal. Once the route is fixed, send it from [Approvals](/user-guide/approvals/approvals) with **Submit for approval**.
+
 ## What happens next
 
-- If you chose **Set Up Team**, Proof takes you to the project detail screen with the team setup wizard open. You can assign members to roles and Proof generates tasks based on the project type and timeline.
-- If you skipped team setup, the project appears in your **Projects** list with all phases initialized. You can open it at any time to add team members, upload evidence, and work through standards.
-- The project is automatically linked to the originating regulatory change or entity, so you can trace the work back to its source.
-
-<Tip>
-  Projects started from a regulatory change skip the feasibility analysis step because Proof already knows the urgency and recommends a timeline. This saves time when you need to respond quickly.
-</Tip>
+- A compliance project waits on its approvers. It appears in their [Approvals](/user-guide/approvals/approvals) queue, and its work starts once it is approved.
+- Any other project starts in planning, with you as its owner.
+- Seat the people who will do and decide the work. See [Seat and change a committee](/user-guide/accreditation/how-to/seat-a-committee).
+- The project keeps its link to the regulatory change or record it answers, so you can trace the work back to its source.
 
 ## Related
 
 - [Projects list and detail](/user-guide/accreditation/projects)
+- [Seat and change a committee](/user-guide/accreditation/how-to/seat-a-committee)
 - [Work a standard](/user-guide/accreditation/how-to/work-a-standard)
 - [Add and match evidence](/user-guide/accreditation/how-to/add-and-match-evidence)

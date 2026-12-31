@@ -28,6 +28,8 @@ The public integration surfaces (SIS, cloud storage, SSO, and webhooks) are thin
 | SSO routes | `server/sso/routes.ts` |
 | WorkOS engine | `server/sso/workos.ts` |
 | Protocol gating | `server/sso/protocolGating.ts` |
+| A college's domain | `server/collegeDomain.ts` (`college_domains`) |
+| Connection for a domain | `server/sso/domainConnection.ts` |
 
 ## SIS engine
 
@@ -39,6 +41,7 @@ Key behaviors:
 - Departments are applied first across pages, whatever order the vendor sends them.
 - The archive step runs only on full resyncs, not incremental ones.
 - Outcomes are recorded in `integration_sync_record_states`.
+- A faculty upsert keeps the degrees a person confirmed from a document, then has the faculty roster read again.
 
 `server/modules/integrations/core/scheduler.ts` and `syncQueue.ts` queue runs via pg-boss. Workers in `server/workers/sis-sync-worker.ts` poll the queue unless `SIS_SYNC_WORKER_ENABLED=false`.
 
@@ -50,7 +53,7 @@ Key behaviors:
 
 ### Write-back
 
-Write-back lives in `server/modules/integrations/core/writeback/`. It updates existing SIS rows only, never creates. `enqueueForProject.ts` queues jobs when a committee approves a project, but only when `curriculumOwnership` is `split` and the connection has write-back enabled.
+Write-back lives in `server/modules/integrations/core/writeback/`. It updates existing SIS rows only, never creates. `enqueueForProject.ts` queues jobs when a committee approves a curriculum project, against every SIS connection in the institution that has write-back enabled and writable entities. It is best-effort: a failure is logged and never blocks the approval.
 
 Outcomes: `applied`, `skipped`, `conflict`, `failed`.
 
@@ -100,7 +103,7 @@ The DB enum `integration_vendor_id` lists exactly these seven. `_shared/readSupp
 
 - **Connect**: `POST /api/institutions/:institutionId/storage/connections` with `{ provider }`. Real providers return an `authorizeUrl`; the mock connects instantly.
 - **Browse**: `GET /api/integrations/storage/connections/:id/browse?folderId=&cursor=` returns entries, cursor, and breadcrumb.
-- **Import**: `POST /api/integrations/storage/connections/:id/import` with `{ fileId, engagementId? }`. Downloads the file, runs it through `processDocumentImport`, and indexes chunks. Idempotent via a unique `storage_imports` index.
+- **Import**: `POST /api/integrations/storage/connections/:id/import` with `{ fileId, engagementId? }`. Downloads the file, runs it through `processDocumentImport`, and indexes chunks. Idempotent via a unique `storage_imports` index. Readable types come from `shared/readable-documents.ts`: PDF, Word (`.docx` and legacy `.doc`), `.xlsx`, CSV, and text.
 - **Disconnect**: `DELETE` wipes credentials but preserves `storage_imports` provenance.
 
 Routes are scoped to the caller's accessible institutions. Cross-tenant access returns 404.
@@ -142,10 +145,18 @@ Proof's SSO is backed by WorkOS. `server/sso/workos.ts` lazily constructs the Wo
 Local state retains:
 
 - The per-tenant `SsoConnection` row, stamped with the WorkOS Organization id
-- DNS-TXT email-domain claiming
+- DNS-TXT email-domain claiming, for consulting firms (`sso_email_domains`)
 - Role rules, role evaluator, and JIT provisioning
 - Tenant membership lifecycle
 - Audit log and session revocation
+
+### A college's domain
+
+A college has one email domain, named and proven on its Institutional Profile with a DNS TXT record (`college_domains`). A nightly job checks a domain that is still waiting. A college can't claim a domain on its SSO connection; the route answers `409` with `college_domain_on_profile`. The connection activates only once the profile's domain is proven, and sign-in finds the connection through `connectionForDomain`.
+
+Sign-in, membership, and Directory Sync all refuse an address off the college's domain (`refuseOffDomain`). Only an active connection's directory may write members.
+
+The WorkOS webhook also receives waitlist events, which `server/workers/waitlistQueue.ts` handles. The route answers `503` when an event should be sent again.
 
 ### Retired in-house path
 

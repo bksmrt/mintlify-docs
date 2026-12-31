@@ -1,119 +1,120 @@
 ---
-title: "Review Calendar"
-sidebarTitle: "Review Calendar"
-description: "A unified calendar of every review date and deadline across policies, rule deadlines, disclosures, and regulatory changes."
+title: "Needs Attention and the Review Calendar"
+sidebarTitle: "Needs Attention"
+description: "One list of what your college has to act on, worst first, with the Review Calendar as its second view."
 ---
 
-The Review Calendar gathers every time-sensitive compliance obligation into one view. Compliance officers and accreditation liaisons use it to see what is overdue, what is due this month or quarter, and what is coming next.
+**Needs Attention** gathers what your college has to act on into one list, worst first: open gaps, rule deadlines, reviews, regulatory changes, and disclosures. The same matters show by day in its second view, the Review Calendar. Compliance officers and institutional admins use it to see what is overdue and what is coming.
 
 ## How to get here
 
-Click **Review Calendar** in the sidebar.
+Click **Needs Attention** in the sidebar, under **Compliance**. Institutional admins and compliance officers see it.
 
-## What you see
+The page opens on the list. Click the view button in the toolbar to switch between **List** and **Calendar**. The page remembers your choice on this device.
 
-### Month grid
+These also open the calendar view:
 
-A full month calendar dominates the page. Each cell is one day. Days outside the current month are dimmed. Past days are slightly faded. Today is highlighted.
+- **Actions**, then **Review calendar**, on [Policies](/user-guide/compliance/policy-inventory)
+- A day in the small calendar beside the Policies, [Documents](/user-guide/accreditation/documents), or [Compliance Rules](/user-guide/compliance/compliance-registry) list
+- The older address `/reviews`
 
-On any day that has deadlines or reviews, small colored dots appear:
+## What it lists
 
-- **Reviews**: policy and accreditation reviews (dark)
-- **Rule deadlines**: compliance rule due dates (amber)
-- **Disclosures**: required disclosures (clay)
-- **Regulatory**: regulatory change deadlines (sage)
+| Kind | What it is |
+|---|---|
+| **Status gap** | A compliance item marked non-compliant |
+| **Policy gap**, **Narrative gap**, or **Gap** | An open gap on a project, named with its standard |
+| **Policy coverage gap** | A compliance rule that no policy answers |
+| **Rule deadline** | A compliance item with a due date |
+| **Policy review** | A policy due for review, or due now because a standard it answers changed |
+| **Standard sunset** | A policy's linked standard with an end date |
+| **Submission deadline** | A review cycle's submission date |
+| **Regulatory change** | A change not yet acknowledged |
+| **Disclosure review** | A disclosure waiting for review |
+| **Standard changed** | A finished project whose standard has changed since |
+| **Supersession to confirm** | A finished project that a newer project appears to refresh |
 
-Up to three events show by name. If more exist, a **+N more** line appears.
+With the Academic Operations module, the list also holds **Program review**, **Course review**, and **Course leaves the catalog**.
 
-### Navigation
+A policy's review falls due per standard it answers, including the standards it answers on Certification Studio's map. See [Complete a policy review](/user-guide/compliance/how-to/schedule-a-review#standards-the-policy-answers-in-certification-studio).
 
-Above the grid:
+## Read a row
 
-- **‹** and **›** move to the previous or next month
-- **Today** jumps back to the current month
+Each row shows the matter's name, its kind, what it belongs to, and a note such as "34 days overdue". Beside it are its **Severity** and its **Due** date, or **No date**.
 
-The current month name is displayed between the arrows.
+Severity is the higher of two things: the rating the record holds, and what its due date says.
 
-### Focus a day
+| Due date | Severity |
+|---|---|
+| Overdue | **Critical** |
+| Within 7 days | **High** |
+| Within 30 days | **Medium** |
+| Later | **Low** |
 
-Click any calendar day to focus it. The lists below the grid then scope to that day only. A focus line appears showing the selected date with a **Clear** button to remove the focus.
+A matter with no rating and no date reads **Not rated**. A regulatory change already in effect is not treated as overdue. It keeps its own rating.
 
-### Urgency filter
+## Search, filter, and sort
 
-A filter bar above the grid lets you scope the lists by urgency:
+Use the search field to find a matter by name, kind, project, or department. Click the filter icon at its right end to open **Views & filters**:
 
-- **All**: every upcoming item
-- **Overdue**: items past their due date
-- **This month**: items due in the current calendar month
-- **This quarter**: items due in the current quarter
+- **Saved views**: apply a view you kept, or click **Save this view…** to keep the search, filters, and sort you have now
+- **Sorted by**: order the list by **What needs attention**, **Severity**, or **Due**, then add a second order with **+ Then by…**. You can also click a column's heading
+- **Filters**: **Kind**, **Severity**, and **Due** (**Any time**, **Overdue**, **This month**, **This quarter**, or **No date**). Each option shows its count
 
-Each option shows a count.
+With no sort chosen, the list is worst first, then soonest due. Your search and filters apply to the calendar too.
 
-### Kind filter
+## Use the calendar view
 
-A row of subject chips lets you filter by event kind:
+The calendar shows one month. A colored dot marks each matter: **Reviews**, **Rule deadlines**, **Disclosures**, or **Regulatory**. A day shows up to three by name, then **+N more**. Overdue matters stand out in red-brown.
 
-- **Reviews**
-- **Rule deadlines**
-- **Disclosures**
-- **Regulatory**
+- Click **‹** or **›** to change the month, or **Today** to return to this one.
+- Click a day to list what is due on it under the calendar. Click it again to close the list.
+- Click a matter to open its record.
 
-Click a chip to include that kind; click again to remove it. Empty means all kinds.
+Matters with no date are not on the calendar. A line under it says how many there are. Find them in the list.
 
-### Lists below the grid
+A link with `?date=YYYY-MM-DD` opens the calendar on that day, and `?month=YYYY-MM` opens it at that month.
 
-Two sections appear under the calendar:
+## Act on a matter
 
-- **Overdue**: items whose due date has passed. A warning note appears at the top of this section with the count.
-- **Upcoming**: items due today or in the future, sorted by date.
+- **Open it**: click its name, or choose **Open** from its **⋯** menu.
+- **Start a project**: on a status gap, rule deadline, or regulatory change, choose **Start a project…** from the **⋯** menu. The new project's page opens with the matter filled in.
+- **Refresh a finished project**: expand a **Standard changed** row to see the evidence that may no longer hold and earlier work in the same unit. Click **Launch refresh** to start a project from the old one's scope and structure.
+- **Confirm a supersession**: expand a **Supersession to confirm** row to see how retiring the older project would change Institutional Readiness. Click **Retire predecessor** to archive it, or **Dismiss** so the pair is not suggested again.
 
-Each list row shows:
+If the list cannot be read, the page says so and offers **Try again**. "Nothing needs attention today" appears only when the list was read and is empty.
 
-- A colored dot for its kind
-- The event title
-- Its kind label and agency (if any)
-- How soon it is due: "Due today", "Due tomorrow", "In N days", or "Nd overdue"
+<Note>
+The **Needs Attention** tab in [Regulatory Intelligence](/user-guide/compliance/regulatory-intelligence) is a separate feed: detected changes, controls in critical health, reopened evidence, and narratives to review again.
+</Note>
 
-Click any row to open the relevant rule, policy, project, or review page.
-
-### Deep links
-
-The calendar supports URL deep links:
-
-- A **?date=YYYY-MM-DD** link opens the calendar focused on that day
-- A **?month=YYYY-MM** link opens the calendar at that month
-
-## What you can do here
-
-- **Browse by month**: use the arrows to move forward or backward through the calendar
-- **Focus a day**: click a day cell to see only that day's items in the lists below
-- **Filter by urgency**: choose All, Overdue, This month, or This quarter to control the list scope
-- **Filter by kind**: toggle Reviews, Rule deadlines, Disclosures, or Regulatory to show only what you need
-- **Open an item**: click any event chip in the calendar or any row in the list to go to its detail page
-- **Clear focus**: click **Clear** on the focus line to return to the full urgency-scoped view
+<Tip>
+For a report of every dated obligation, with owners, exports, and statute filings, use the [Compliance calendar](/user-guide/compliance/compliance-calendar).
+</Tip>
 
 ## Common tasks
 
 <CardGroup cols={2}>
-  <Card title="Schedule and complete a review" icon="calendar" href="/user-guide/compliance/how-to/schedule-a-review">
-    Set review dates for policies and rules so they appear on the calendar.
-  </Card>
-
-  <Card title="Collect policy readings" icon="list-checks" href="/user-guide/compliance/how-to/collect-policy-readings">
-    Run the review workflow and confirm or flag standards before deadlines.
+  <Card title="Complete a policy review" icon="calendar" href="/user-guide/compliance/how-to/schedule-a-review">
+    Answer whether a policy still holds so its review clock starts again.
   </Card>
 
   <Card title="Work a standard and close gaps" icon="check-square" href="/user-guide/accreditation/how-to/work-a-standard">
-    Move rule deadlines from overdue to compliant by completing required tasks.
+    Close an open gap on a project.
   </Card>
 
   <Card title="Respond to a regulatory change" icon="zap" href="/user-guide/compliance/how-to/respond-to-regulatory-change">
-    Address regulatory deadlines before they appear as overdue items.
+    Acknowledge a change so it leaves the list.
+  </Card>
+
+  <Card title="Start a project" icon="folder-plus" href="/user-guide/accreditation/how-to/start-a-project">
+    Turn a matter into planned work.
   </Card>
 </CardGroup>
 
 ## Related
 
-- [Policy Inventory](/user-guide/compliance/policy-inventory)
-- [Compliance Registry](/user-guide/compliance/compliance-registry)
+- [Policies](/user-guide/compliance/policy-inventory)
+- [Compliance Rules](/user-guide/compliance/compliance-registry)
 - [Regulatory Intelligence](/user-guide/compliance/regulatory-intelligence)
+- [Compliance calendar](/user-guide/compliance/compliance-calendar)
