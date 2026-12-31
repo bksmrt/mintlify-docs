@@ -26,6 +26,7 @@
             "public": true,
             "pages": [
               "sso/overview",
+              "sso/college-domain",
               "sso/configure",
               "sso/roles-and-sessions"
             ]
@@ -72,8 +73,13 @@
             "group": "Get started",
             "pages": [
               "user-guide/index",
+              "user-guide/setup",
+              "user-guide/dashboard",
               "user-guide/search",
-              "user-guide/discussions"
+              "user-guide/discussions",
+              "user-guide/following",
+              "user-guide/profile-settings",
+              "user-guide/guests-and-auditors"
             ]
           },
           {
@@ -88,6 +94,9 @@
                 "group": "How to",
                 "pages": [
                   "user-guide/accreditation/how-to/start-a-project",
+                  "user-guide/accreditation/how-to/seat-a-committee",
+                  "user-guide/accreditation/how-to/work-obligation-tasks",
+                  "user-guide/accreditation/how-to/record-an-outcome-result",
                   "user-guide/accreditation/how-to/add-and-match-evidence",
                   "user-guide/accreditation/how-to/work-a-standard",
                   "user-guide/accreditation/how-to/prepare-self-study"
@@ -99,10 +108,12 @@
             "group": "Compliance and policies",
             "pages": [
               "user-guide/compliance/compliance-registry",
+              "user-guide/compliance/certification-studio",
               "user-guide/compliance/regulatory-intelligence",
               "user-guide/compliance/policy-inventory",
               "user-guide/compliance/review-calendar",
               "user-guide/compliance/manage-compliance",
+              "user-guide/compliance/departments",
               "user-guide/compliance/exceptions",
               "user-guide/compliance/compliance-calendar",
               {
@@ -137,6 +148,7 @@
               "user-guide/curriculum/courses",
               "user-guide/curriculum/course-details",
               "user-guide/curriculum/programs",
+              "user-guide/curriculum/program-reviews",
               "user-guide/curriculum/sections",
               {
                 "group": "How to",
@@ -168,12 +180,14 @@
           {
             "group": "Institution",
             "pages": [
+              "user-guide/institution/institution-profile",
               "user-guide/institution/ethos",
               "user-guide/institution/ethos-exceptions",
               "user-guide/institution/strategic-plan",
               "user-guide/institution/federal-statutes",
               "user-guide/institution/scores",
-              "user-guide/institution/assistants"
+              "user-guide/institution/assistants",
+              "user-guide/institution/past-due-invoices"
             ]
           }
         ]
@@ -193,11 +207,13 @@
             "group": "Platform foundations",
             "pages": [
               "engineering/foundations/tenancy-and-auth",
+              "engineering/foundations/addresses-and-access",
               "engineering/foundations/database-and-migrations",
               "engineering/foundations/approvals-framework",
               "engineering/foundations/ai-services",
               "engineering/foundations/score-family",
-              "engineering/foundations/billing-and-modules"
+              "engineering/foundations/billing-and-modules",
+              "engineering/foundations/hosting-and-deployment"
             ]
           },
           {
@@ -211,7 +227,8 @@
               "engineering/areas/suggestions-cockpits",
               "engineering/areas/integrations-internals",
               "engineering/areas/reporting",
-              "engineering/areas/catalog-pipeline"
+              "engineering/areas/catalog-pipeline",
+              "engineering/areas/obligations-and-tasks"
             ]
           },
           {

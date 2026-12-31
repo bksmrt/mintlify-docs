@@ -1,9 +1,11 @@
 ---
 title: "Compliance workspace"
-description: "Work through each accreditation standard in a project: write the narrative, read it against the requirements, resolve issues, and attach evidence."
+description: "Work through each accreditation standard in a project: write the narrative, read it against the agency's obligations, resolve issues, and attach evidence."
 ---
 
-The compliance workspace is where your team does the day-to-day work of an accreditation project. It lists the standards and compliance gaps for the project and opens each standard, where you write the narrative, read it against the agency's requirements, review flagged issues, and link evidence.
+The compliance workspace is where your team does the day-to-day work of an accreditation project. It lists the standards and compliance gaps for the project and opens each standard, where you write the narrative, read it against the agency's obligations, review flagged issues, and link evidence.
+
+An obligation is one thing an agency holds your college to, such as SACSCOC 10.7. A standard can hold several.
 
 To get there, open a project from [Projects](/user-guide/accreditation/projects), then choose **Compliance workspace** from the project's **Actions** menu.
 
@@ -16,7 +18,7 @@ The header shows the project name, its status, and these controls:
 - **Read as**: switch between **Narrative** and **Standard**. See [Two ways to read a standard](#two-ways-to-read-a-standard).
 - **Self-Study Document**: opens the full [self-study document](/user-guide/accreditation/self-study) for the project.
 - **Actions** menu:
-  - **Read against the requirements**: reads every section against the standard's requirements again. Appears when you can decide readings.
+  - **Read against the obligations**: reads every section against the standard's obligations again. Appears when you can decide readings.
   - **Packet**: opens the self-study packet for the project.
   - **Activity**: shows recent activity on the project.
   - **Scan evidence**: scans your documents for evidence across every standard. Appears when the project has compliance gaps.
@@ -24,12 +26,16 @@ The header shows the project name, its status, and these controls:
 
 The project's [discussion](/user-guide/discussions) sits at the foot of the page.
 
+<Tip>
+You can do much of this work without opening the workspace. On a project's **Tasks** tab, each obligation task opens the step it needs under its row. See [Work your obligation tasks](/user-guide/accreditation/how-to/work-obligation-tasks).
+</Tip>
+
 ### Two ways to read a standard
 
 **Read as** switches the whole workspace between two views of the same work:
 
 - **Narrative** answers *what do we say?* The self-study's parts head the page, and each part lists its sections. At a part's foot, click **+ Add a section** or **Import a section from a file**. When the full narrative part is empty, click **Write it** or **Assemble from parts 1 and 2**.
-- **Standard** answers *what are we held to?* Each requirement is a row with its standing, the sentence that answers it (**What we say**), and its evidence. A requirement no sentence answers reads **no sentence answers this**, with **write one**. If nothing shows a requirement, click **Raise as a gap** to open a gap on the project. See [Gaps and findings](/user-guide/accreditation/gaps).
+- **Standard** answers *what are we held to?* Each obligation is a row with its standing, the sentence that answers it (**What we say**), and its evidence. An obligation no sentence answers reads **no sentence answers this**, with **write one**. If nothing shows an obligation, click **Raise as a gap** to open a gap on the project. See [Gaps and findings](/user-guide/accreditation/gaps).
 
 Proof remembers your choice.
 
@@ -37,7 +43,7 @@ Proof remembers your choice.
 
 Each section reads like a page in a word processor: the section's name is its heading, and each passage is a headed paragraph.
 
-A progress bar beside each passage's title, and beside the standard's head, shows how far the work has come. From the left: the requirements its sentences prove and the gaps closed (sage), what still falls short or has open gaps (clay), and what is not yet read or answered (dotted oak). After a wider gap, its optional work follows: writing notes and open suggestions, pale violet while open. When every part is done, the bar is one unbroken sage line. A screen reader reads the bar's counts aloud.
+A progress bar beside each passage's title, and beside the standard's head, shows how far the work has come. From the left: the obligations its sentences prove and the gaps closed (sage), what still falls short or has open gaps (clay), and what is not yet read or answered (dotted oak). After a wider gap, its optional work follows: writing notes and open suggestions, pale violet while open. When every part is done, the bar is one unbroken sage line. A screen reader reads the bar's counts aloud.
 
 - The bar above the section shows its review standing and two menus. **View** chooses which marks to show. **Actions** holds **Review**, **Writers…**, **History**, and, when suggestions are waiting, **Decide all** followed by the number of suggestions.
 - Rest on a passage to see its verbs: **Edit**, **Suggest**, and **Refresh proof**. You see only the verbs your role allows. **Edit** opens the words in place; click **Save** or **Cancel** when you're done.
@@ -60,9 +66,9 @@ Each standard shows these areas:
 | Area | What it shows |
 | --- | --- |
 | Narrative | Your written response to the standard, organized by section |
-| **Issues** | Findings on the narrative, such as **Unsupported claim**, **Vague claim**, **Hedging language**, **Passive voice**, and **Evidence needed** |
-| **Evidence** | Evidence slots for the standard and suggested document matches |
-| Progress bar | How far the standard's requirements, gaps, and notes have come (see [A narrative section](#a-narrative-section)) |
+| **Issues** | Findings on the narrative, such as **Unsupported claim**, **Evidence needed**, **Hedging language**, **Pattern miss**, and **Wordy sentence**. Rest on a name in the filter to read what it means |
+| **Evidence** | Evidence slots for the standard and suggested document matches. When an obligation asks for several records, each record has its own slot |
+| Progress bar | How far the standard's obligations, gaps, and notes have come (see [A narrative section](#a-narrative-section)) |
 | **Review Feedback** | Comments from reviewers |
 | **Source Compliance Gap** | The gap that this standard's work responds to |
 
@@ -70,7 +76,7 @@ Each gap's card carries its evaluation (cause, effect, and rating) and, when it 
 
 ### Assistant
 
-The assistant walks you through a standard one requirement at a time. For each requirement, it asks what the program actually does and which record shows it. Proof then writes the narrative sentence from your answers and that record together.
+The assistant walks you through a standard one obligation at a time. For each obligation, it asks what the program actually does and which record shows it. Proof then writes the narrative sentence from your answers and that record together.
 
 To open it, click the **p.** mark in the app's header, beside search and notifications. Its label names the standard, for example **Assistant · II-C**. The panel opens beside the editor, in place of the **Issues** rail. Click **Issues** at the foot of the panel to switch back, or click the **p.** again to close it. Drag the panel's left edge to resize it.
 
@@ -79,16 +85,16 @@ The panel has three leaves at the top: **Needs you**, **Steps**, and **Chat**. I
 **Needs you** shows where the standard stands, for example "Standing · 2 fall short · 1 not proven", and what needs you most:
 
 - **Work through** followed by the standard's number, with **Start**: shown until you have walked the standard once. The first walk opens as a full page.
-- The worst requirement and why it comes first, with **Open it**.
+- The worst obligation and why it comes first, with **Open it**.
 - **Pick up where you left off**, with **Pick up**.
 - **Tour the Workspace**, at the foot. See [Tour the Workspace](#tour-the-workspace).
 
 **Steps** and **Chat** are two ways of working the same walk, so switching loses nothing:
 
-- **Steps**: answer each requirement's questions, then link or upload the record that shows it. When the record shows the sentence, click **place it** to put the sentence in the narrative section. If no record shows it yet, click **place anyway…** and give a reason. The sentence goes in marked open, and Proof keeps your reason on its history. Click **Skip for now** to move on without finishing a requirement.
-- **Chat**: type your answers, or ask about the standard, its rules, or your records. Press **Ctrl+Enter** (**⌘+Enter** on a Mac) to send. When you ask the assistant to find a policy or document, it lists the records it found with the passage that matched. Click **Link** to use one as the requirement's evidence. Records found in Chat also appear in **Steps** under **Found in Chat**.
+- **Steps**: answer each obligation's questions, then link or upload the record that shows it. When the record shows the sentence, click **place it** to put the sentence in the narrative section. If the project has no section yet, placing the sentence starts one in part 1, and you are its writer. If no record shows it yet, click **place anyway…** and give a reason. The sentence goes in marked open, and Proof keeps your reason on its history. Click **Skip for now** to move on without finishing an obligation.
+- **Chat**: type your answers, or ask about the standard, its rules, or your records. Press **Ctrl+Enter** (**⌘+Enter** on a Mac) to send. When you ask the assistant to find a policy or document, it lists the records it found with the passage that matched. Click **Link** to use one as the obligation's evidence. Records found in Chat also appear in **Steps** under **Found in Chat**.
 
-Your team shares one set of answers per requirement, and each answer shows who gave it. If you can't write to the section, the sentence goes in as a suggestion for its writers instead.
+Your team shares one set of answers per obligation, and each answer shows who gave it. If you can't write to the section, the sentence goes in as a suggestion for its writers instead.
 
 The assistant only searches and links records your role lets you read. Your Chat thread on each standard is kept, so you can return to it later. When the walk is done, submit each section for review as usual.
 
@@ -118,7 +124,7 @@ What you see depends on the project:
 ## What you can do here
 
 - Write and revise the narrative for a standard. Rewrite options include **Elaborate**, **Shorten**, and **Academic**, and you can **Undo rewrite**. See [Work a standard and close gaps](/user-guide/accreditation/how-to/work-a-standard).
-- Walk a standard requirement by requirement with the [assistant](#assistant).
+- Walk a standard obligation by obligation with the [assistant](#assistant).
 - Resolve or dismiss issues from the **Issues** rail.
 - Evaluate a gap and answer its cause question. See [Gaps and findings](/user-guide/accreditation/gaps).
 - Use **Find evidence** and **Confirm** a match to link a document. See [Add evidence and match it to standards](/user-guide/accreditation/how-to/add-and-match-evidence).

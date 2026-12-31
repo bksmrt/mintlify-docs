@@ -4,7 +4,9 @@ sidebarTitle: "Readiness and the Proof Standard"
 description: "How Proof scores your college's compliance, how a term certifies, and where to read the numbers."
 ---
 
-Proof reads your college's compliance as two numbers built from the same six factors:
+Proof reads your college's compliance obligation by obligation. An obligation is an agency's smallest numbered item that your college is held to. Every obligation of every agency you hold counts, whether or not a project is working on it.
+
+The result is two numbers built from the same six factors:
 
 - **Readiness** is your college's own number. Your [Ethos](/user-guide/institution/ethos) weights it, so it reflects what your college values. It stays inside the college.
 - **Proof Standard** is the external number. It always uses the same fixed weights, so it can be compared across colleges. Your Ethos, project scope, and exceptions cannot move it. Peers are ranked on this number, and term certificates are stamped from it.
@@ -13,23 +15,37 @@ Proof reads your college's compliance as two numbers built from the same six fac
 
 | Factor | What it reads |
 |---|---|
-| **Obligation Coverage** | Mapped standards with a control |
-| **Evidence Coverage** | Required evidence slots with attached proof |
-| **Policy Freshness** | Policies inside their review cadence. A policy that answers several rules follows the strictest: the shortest cadence and the earliest expiry. |
-| **Execution Traceability** | Narrative sections approved, their notes resolved |
+| **Obligation Coverage** | How many obligations have an owner, by agency |
+| **Evidence Coverage** | How many obligations have evidence asked for, and how many are complete |
+| **Policy Freshness** | Four dates, read only where something rests on the obligation: the policy's review, the evidence's renewal, the owner's last reading, and the agency's own wording. A policy that answers several rules follows the strictest: the shortest cadence and the earliest expiry. |
+| **Execution Traceability** | How many obligations the narrative meets |
 | **Governance Integrity** | Governance records kept, agency deadlines met |
-| **Control Redundancy** | A second reviewer on the work, tasks done |
+| **Control Redundancy** | How many obligations have at least three of these: an owner whose policy shows it, a second owner, complete evidence, and a narrative that meets it |
 
-A standard that its agency has retired, but that your college still holds for work in progress, counts in Readiness only. It never counts in the Proof Standard or toward a term certificate.
+A policy or a piece of evidence keeps its full freshness until its date. After that date it falls to zero over 90 days.
+
+## What counts in each score
+
+| What | Readiness | Proof Standard |
+|---|---|---|
+| An open gap on an obligation | Counts against it | Counts against it only when the agency named the gap |
+| [Proof's recommended checks](/user-guide/institution/ethos#proofs-recommended-checks), when your college turns them on | Counts | Never |
+| [Your college's own checks](#your-colleges-own-checks), once confirmed | Counts | Never |
+| A standard its agency has retired, held for work in progress | Counts | Never, nor toward a term certificate |
+| An obligation that does not apply to your college | Never | Never |
+
+If your college has the Academic Operations module, some obligations can take their evidence from your own records. The faculty roster can show a faculty qualifications obligation, and the assessment record can show an outcomes obligation. Fixing the record then moves the score, without uploading a file.
 
 ## On the dashboard
 
-The ring at the top of the dashboard shows **Readiness**, or **Not yet assessed** if no work has been scored yet. Under it, one sentence says where your college stands for certification. Click **View more** to open the full index.
+The ring at the top of the dashboard shows **Readiness**, or **Not yet assessed** if nothing has been scored yet. Under it, one sentence says how close the current term is to certifying. Click **View more** to open the full index.
 
-Open **Compliance Cadence** below the ring to see:
+Open **Remediation Forecast** to see what your index would read if the open work on your obligations lands.
+
+Open **Compliance Cadence** below the ring to see your certification standing and:
 
 - **This Week**: this week's score and its trend
-- **Current term**: the **Proof Standard so far** for the term in progress, and how many requirements have evidence requested
+- **Current term**: the **Proof Standard so far** for the term in progress
 - **Track Record**: how many recent terms certified, and the best medal held
 - **Peak**: the highest certified term
 
@@ -38,15 +54,15 @@ Open **Compliance Cadence** below the ring to see:
 Each academic term is judged on its own when it ends. A term certifies when two things are true at its last week:
 
 - The college has a Proof Standard.
-- Evidence has been requested on at least half the requirements the college is held to.
+- Evidence has been requested on at least half the obligations the college is held to.
 
-The dashboard says how close you are, for example: *Evidence requested on 12 of 40 requirements. 20 are needed for Fall 2026 to certify.*
+The dashboard says how close you are, for example: *Evidence requested on 12 of 40 obligations. 20 are needed for Fall 2026 to certify.*
 
 A certificate carries the term's Proof Standard and a medal: **Bronze** from 70, **Silver** from 80, and **Gold** from 90. A certificate under 70 carries no medal. Readiness never wears a medal.
 
 Your standing reads one of:
 
-- **Not yet assessed**: no work has been scored yet
+- **Not yet assessed**: nothing has been scored yet
 - **Not certified**: no term has certified yet, with when the current term certifies
 - **Certified**: with the latest certificate's score, medal, and term
 - **No certified score**: the last two terms ended without a certificate
@@ -55,17 +71,48 @@ Your standing reads one of:
 
 In the sidebar, click **Compliance Index**, or click **View more** on the dashboard. Institutional admins and compliance officers can open it.
 
-- **Institutional Readiness**: the ring, with each factor's share and the standing sentence under it
-- **Proof Standard**: the number, its methodology version, when it was assessed, and what it rests on. While a term runs, it says what a certificate would read today, for example *A Fall 2026 certificate would read 76 · Bronze today. Silver from 80.*
-- A factor table that shows **Your weight** and **Adds to Readiness** beside **Standard weight** and **Adds to Standard**
-- **Weekly trend** and **Historical trajectory** of both numbers. A change that moved a score without any work is marked on the trend: a new Ethos version, a change in method, or an agency adding or retiring requirements in a delivery to your college.
+- **Institutional Readiness**: the ring, with each factor's share, the standing sentence, and a **Forecast** under it
+- **Proof Standard**: the number, its methodology version, when it was assessed, and how many obligations it rests on by agency. It names obligations that count in Readiness only and those that do not apply to your college. While a term runs, it says what a certificate would read today, for example *A Fall 2026 certificate would read 76 · Bronze today. Silver from 80.*
+- **Obligation standings**: on the Proof Standard card, the share of your obligations at each standing, in total and by agency. See [The four standings](#the-four-standings).
+- A factor table that shows what each factor reads, **Your weight** and **Adds to Readiness** beside **Standard weight** and **Adds to Standard**
+- **Cadence** and **Historical trajectory**, the weekly trend and both numbers over time. See [Marks on the trend](#marks-on-the-trend).
 - **Interactive simulator**, **Peer benchmark**, and **Recalculation history**
 
-<Note>
-In the week before a change in how the index is read, the dashboard and the Compliance Index page show a notice with today's number and the number read the new way. For example: from Monday 30 November, your index reads requirement by requirement, across every agency you hold, rather than your projects averaged. Nothing you did moves it. Click **What moved it →** to see each factor.
-</Note>
+### The four standings
+
+| Standing | What it means |
+|---|---|
+| **Proven** | The control, the evidence, and the self-study's statement all hold, with no open finding |
+| **Pending** | Something is in place, but not everything |
+| **Unproven** | A finding is open, or the self-study's statement falls short |
+| **Unverified** | Nothing rests on the obligation yet |
+
+An obligation whose agency prints a list of what shows it may read **Pending** until Proof has read whether that list is required.
+
+The card counts each obligation against the agency's own bar. [Certification Studio](/user-guide/compliance/certification-studio) uses the same four words for each obligation, but also counts what moves Readiness, so the two can differ.
+
+### Marks on the trend
+
+A change that moved a score without any work is marked on **Historical trajectory**. Point to a mark to read what changed. Marks that would overlap gather into one that lists each change.
+
+| Mark | What changed |
+|---|---|
+| **Ethos v** and a number | A new Ethos version changed the weights |
+| **Range** | The range an Ethos weight may take |
+| **Method** | How Proof reads the scores |
+| **Catalog** | An agency's obligations added or retired in a delivery to your college |
+| **Profile** | A change to your Institution Profile added or took off an agency |
+| **Scope** | An obligation stopped applying to your college, or applies again |
+| **Record** | An obligation's evidence began, or stopped, being read from your own records, or a new term changed what they show |
+
+## Your college's own checks
+
+Your college can hold itself to more than an agency asks. A check you add counts nowhere until a compliance officer or institutional admin confirms it. A confirmed check holds the obligation back in Readiness until someone marks it met. It never moves the Proof Standard.
+
+You add and confirm checks in [Certification Studio](/user-guide/compliance/certification-studio), under **College checks** on an obligation.
 
 ## Related
 
 - [Institutional Ethos](/user-guide/institution/ethos)
+- [Institution Profile](/user-guide/institution/institution-profile)
 - [Delivered reports](/user-guide/reports/delivered-reports)

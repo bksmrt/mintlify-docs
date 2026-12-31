@@ -1,20 +1,22 @@
 ---
-title: "Compliance Registry"
-sidebarTitle: "Compliance Registry"
+title: "Compliance Rules"
+sidebarTitle: "Compliance Rules"
 description: "Browse and manage compliance rules across Federal, State, Regional, Local, and Institutional levels."
 ---
 
-The Compliance Registry is where your institution tracks every rule it is held to, from federal law down to internal policy. Compliance officers and accreditation liaisons use it to see what is in force, what is due, and where gaps exist.
+**Compliance Rules** is where your institution tracks every rule it is held to, from federal law down to internal policy. Compliance officers and accreditation liaisons use it to see what is in force, what is due, and where gaps exist.
 
 ## How to get here
 
-Open **Compliance Rules** in the sidebar, then choose a level: **Federal**, **State**, **Regional**, **Local**, or **Institutional**. Institutional admins and compliance officers see this group.
+Click **Compliance Rules** in the sidebar, under **Compliance**. Institutional admins and compliance officers see it.
+
+The page opens on one level of rules, named in its title. Click the title to choose another: **Federal**, **State**, **Regional**, **Local**, or **Institutional**. The page remembers the last level you opened on this device.
 
 ## What you see
 
 ### Register list
 
-Each level opens a journal-style register that lists every rule for that jurisdiction. Every row shows:
+Each level lists every rule for that jurisdiction. Every row shows:
 
 - **Number**: the rule's position in the register
 - **Standard, Citation and Subjects**: the rule title, its code, and any category tags
@@ -29,21 +31,21 @@ A rule that is not in force today wears a chip under its title: **Scheduled** (i
 At the top of the register:
 
 - **Total Rules**: the full count for the selected level
-- **Policy coverage gaps**: rules that no policy answers. Click this tile to filter the list to those rules only.
+- **Policy coverage gaps**: rules that no policy answers. Click this tile to filter the list to those rules only. It shows **—** when the level has no rules yet
 
-### Filters
+### Search and filters
 
-Click **Filters** to narrow the register by:
+Use the search field to find rules by title or code. Click the filter icon at its right end to open **Views & filters**. Choose one or more options in each group:
 
-- **Regulatory Body**: the agency or body that issued the rule
+- **Regulatory body**: the agency or body that issued the rule
 - **Category**: the rule's subject category
-- **Risk Level**: critical, high, medium, low, or minimal
-- **Record State**: draft, active, or archived
-- **Policy coverage gaps only**: toggle to show only rules no policy answers
+- **Risk level**: critical, high, medium, low, or minimal
+- **Record state**: draft, active, or archived
+- **Policy coverage**: **Gaps only** shows the rules no policy answers
 
-### Search
+Click **Save this view…** under **Saved views** to keep a search and its filters. Each level keeps its own views.
 
-Use the **Consult the register** search field to find rules by title or code.
+If nothing matches, the page offers **Clear the search** or **Clear the filters**. If the rules could not be read, it says so and offers **Try again**.
 
 ### Pagination
 
@@ -51,7 +53,7 @@ The register paginates. Choose how many rows to show per page, then use **Prev**
 
 ### Compliance Watch rail (desktop)
 
-On wide screens, a sticky side rail called **Compliance Watch** stays in view. The panel button above the register folds it away and brings it back; on narrower screens, the same button opens the [Review Calendar](/user-guide/compliance/review-calendar). The rail shows:
+On wide screens, a sticky side rail called **Compliance Watch** stays in view. The panel button in the toolbar folds it away and brings it back; on narrower screens, the same button opens the [Review Calendar](/user-guide/compliance/review-calendar). The rail shows:
 
 - **Overdue** rule deadlines
 - **Upcoming** deadlines
@@ -66,7 +68,21 @@ A small month calendar sits at the top of the rail. Click a day to open the [Rev
 - **Filter by gaps**: click the **Policy coverage gaps** stat tile to surface uncovered rules
 - **Add a compliance item**: from the row menu, choose **Add compliance item**
 - **Request an exception**: for rules that allow exceptions, choose **Request exception** from the row menu. This opens the [Exceptions](/user-guide/compliance/exceptions) page.
-- **View in Certification Studio**: from the row menu, open the rule in Certification Studio
+- **View in [Certification Studio](/user-guide/compliance/certification-studio)**: from the row menu, open the rule in Certification Studio
+
+## Which rules are checked automatically
+
+Click **Rule Studio** at the top of the page to see which rules Proof checks when a section is published. A rule's standing says whether it applies today: **In force**, **Scheduled**, **Draft**, **Expired**, or **Archived**. A second badge says what it checks:
+
+| Badge | What it means |
+|---|---|
+| **Blocks publish** | A section that breaks this rule cannot be published without an exemption |
+| **Blocks when unverifiable** | A section that cannot be checked against this rule, for example because its data is missing, cannot be published without an exemption |
+| **Enforced by contact-hour floors** | Its instructional-time minimums are checked by the section validator, whatever the rule's own setting says |
+| **Tracked only** | It speaks of the whole institution, so it is never checked section by section |
+| **Reference control** | It holds nothing a machine can check. It stands for documentation and evidence only |
+
+Hover over a badge, or click it, to read its meaning.
 
 ## Common tasks
 
@@ -91,7 +107,8 @@ A small month calendar sits at the top of the rail. Click a day to open the [Rev
 ## Related
 
 - [Regulatory Intelligence](/user-guide/compliance/regulatory-intelligence)
-- [Policy Inventory](/user-guide/compliance/policy-inventory)
-- [Review Calendar](/user-guide/compliance/review-calendar)
+- [Policies](/user-guide/compliance/policy-inventory)
+- [Certification Studio](/user-guide/compliance/certification-studio)
+- [Needs Attention](/user-guide/compliance/review-calendar)
 - [Exceptions](/user-guide/compliance/exceptions)
 - [Manage Compliance](/user-guide/compliance/manage-compliance)
