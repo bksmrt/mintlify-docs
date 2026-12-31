@@ -33,6 +33,13 @@ Proof's reporting layer has three parts: the audit ledger that records what happ
 | Reports chat routes | `server/routes.ts::POST /api/reports/ask` |
 | Data catalog (custom reports) | `shared/report-data-catalog.ts`, `server/customReportData.ts` |
 | Custom report | `shared/custom-report.ts`, `server/customReport.ts` |
+| Report definition | `shared/report-definition.ts` |
+| Proof's reports as definitions | `shared/proof-reports.ts` |
+| Reading, shaping, and files | `server/reportRead.ts`, `server/reportShape.ts`, `server/reportFiles.ts`, `server/reportReading.ts` |
+| Report builder | `client/src/components/reports/report-builder.tsx`, `client/src/components/reports/edit-in-studio.tsx` |
+| Phase story highlights | `shared/thread-curation.ts`, `client/src/components/reports/phase-story-curation-bar.tsx` |
+| Following and its digest | `shared/follow-types.ts`, `server/followChanges.ts`, `shared/following-digest.ts`, `server/followingDigest.ts` |
+| Daily email | `shared/daily-email.ts` |
 | Thread export | `server/threadReport.ts` |
 | Firm portfolio report | `server/portfolioReport.ts` |
 | Record doors in report rows | `shared/record-doors.ts` |
@@ -44,7 +51,7 @@ Proof's reporting layer has three parts: the audit ledger that records what happ
 
 The `audit_logs` table is the central ledger. Rows carry `tenant_type`, `institution_id`, `entity_type`, `entity_id`, `action`, `actor_user_id`, `on_behalf_of_user_id`, `changes`, `state`, `ip_address`, `user_agent`, and `created_at`.
 
-Five different code patterns write to the ledger today:
+Four code patterns write to the ledger today:
 
 | Pattern | Typical use |
 | --- | --- |
@@ -61,7 +68,7 @@ The `GET /api/history` route is the canonical reader. It supports scopes: `insti
 
 For scoped record access, `HISTORY_RECORD_READERS` maps each record type to its storage reader. A course's History, for example, reads `GET /api/history?scope=record&type=course`. The route verifies the record exists in the caller's institution before returning rows.
 
-A person's own activity is the `mine` scope. A record's History can also include its discussion with `with=discussion` (`server/historyDiscussion.ts`).
+A person's own activity is the `mine` scope. On it, `part=owned` reads what others did to the records they own, and `part=watched` what others did to the records they follow. A record's History can also include its discussion with `with=discussion` (`server/historyDiscussion.ts`).
 
 ## Report Studio
 
@@ -107,11 +114,34 @@ No module spells a report's address by hand. The catalog's helpers (`reportHref`
 
 Each report declares a read rule (`ReportReadRule`), enforced on the server: for example `college-history-readers` (admins, compliance officers, and faculty), `project-readers` (anyone who can read the project), `person-or-college-readers`, `college-or-department-readers` (a department head reads her departments), `roster-readers`, and `firm-engagement-readers`. Who can read a project is decided in one place, `server/projectReaders.ts`.
 
+## One report layer
+
+Most delivered reports are saved definitions over the same layer a custom report uses. `PROOF_REPORTS` (`shared/proof-reports.ts`) holds them: `exceptions-register`, `faculty-roster`, `credit-hours`, `regulatory-response`, `approval-cycle-time`, `assessment`, `compliance-calendar`, `open-work`, `obligations`, `alignment`, `policies-as-of`, `phase-story`, and `change-summary`. A History report opens as a definition too (`historyCopy`).
+
+1. **Define.** `shared/report-definition.ts` describes a report: its filters, up to eight figures, and up to eight parts. A part is rows or totals, and can be grouped, headed, drawn as a chart, folded, or left out of print. A figure counts, adds up, averages, or picks out a value (`HOWS`). A period can be fixed or move with the calendar, such as this term or the last 30 days.
+2. **Read.** `server/reportRead.ts` reads each record type once, by that type's own rule and the asker's access.
+3. **Shape.** `server/reportShape.ts` groups, totals, and orders the rows.
+4. **Show and export.** The page, the PDF, and the Excel workbook come from the same shaped result. The workbook has a sheet per part and an About sheet. A CSV holds one part.
+
+Some reports open with a reading of what they show, such as the faculty roster and the assessment report. Rules write it, never a model.
+
+**Edit in Report Studio** on a report's page opens its definition beside the chat (`POST /api/reports/ask/open`). The person reshapes it in words or in the builder, and **Back to Proof's version** restores a part. The original report never changes.
+
+### Phase story
+
+A phase story reports one phase of a project from its records, role statements, and discussion. Highlighted discussion threads are chosen by rule. The project's owner, a committee lead, an institutional admin, or a compliance officer can change the rule, add a thread, or leave one out.
+
+## Following and email
+
+A person can follow a record they may read (`watchlist_entries`; kinds in `shared/follow-types.ts`). The record then shows how many changes others made since that person last opened it. The digest is *What changed in what you follow*, the History report at `scope=mine&part=watched`. A person sets their own schedule at `/api/me/following-digest`; until they do, the college's Ethos setting `following.digest` applies. The hourly report sweep sends it.
+
+Everything else a person hasn't opened is gathered into one daily email (`/api/me/daily-email`, 8:00 AM by default). Mentions and urgent notices are still emailed at once.
+
 ## Custom reports
 
 The chat and the builder can build a report from records the delivered reports don't cover.
 
-- `shared/report-data-catalog.ts` lists every record type a custom report may read (gaps, requirements, evidence, tasks, projects, standards, policies, regulatory changes, exceptions, approvals, strategic objectives, courses, programs, faculty, sections, and more), each field named in the college's words, each type with its module and reader rule. The server refuses any type, field, or value the catalog does not list.
+- `shared/report-data-catalog.ts` lists every record type a custom report may read (gaps, obligations, evidence, tasks, projects, standards, policies, regulatory changes, exceptions, approvals and their steps, open work, dated obligations, discussion highlights, ICI recalculations, strategic objectives, courses, programs, faculty, sections, outcome assessments, and more), each field named in the college's words, each type with its module and reader rule. The server refuses any type, field, or value the catalog does not list.
 - `server/customReportData.ts` reads each type's rows by its own rule.
 - `shared/custom-report.ts` is the report's definition; `server/customReport.ts` runs it and exports it. `GET /api/custom-report` serves it.
 - College custom fields (`/api/college-fields`, `server/collegeFields.ts`) join the catalog as columns. Only institutional admins add or edit them.
@@ -165,7 +195,7 @@ Recent questions are kept per user per institution. The `GET /api/reports/ask/re
 
 ## Rules and gotchas
 
-- **The audit ledger has five write patterns.** Prefer `createAuditHelper` for new routes; it is the most auditable.
+- **The audit ledger has four write patterns.** Prefer `createAuditHelper` for new routes; it is the most auditable.
 - **`GET /api/history` is the one canonical reader.** Any new history surface should read through it, not query `audit_logs` directly.
 - **Report addresses live in the catalog only.** If you add a report, add it to `shared/report-catalog.ts` and the address test will enforce it.
 - **The export module is shared.** Do not add a second Excel builder. `reportWorkbook` handles frozen headers, dates, wrapped columns, and meaning fills for every report.
@@ -174,6 +204,7 @@ Recent questions are kept per user per institution. The `GET /api/reports/ask/re
 
 ## Related pages
 
+- [Obligations and tasks](/engineering/areas/obligations-and-tasks)
 - [Catalog pipeline and delivery](/engineering/areas/catalog-pipeline)
 - [Billing and modules](/engineering/foundations/billing-and-modules)
 - [Integrations internals](/engineering/areas/integrations-internals)

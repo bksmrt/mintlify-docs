@@ -28,6 +28,10 @@ The curriculum domain is Proof's structured space for catalog management: catalo
 | Visual builders (prereq tree, program compare, sequence map) | `client/src/components/curriculum/graph/*`, `client/src/components/program-sequence-map.tsx` |
 | Curriculum proposal entity lock | `server/modules/curriculum-proposals/entity-lock.ts` |
 | Curriculum proposal validators | `server/modules/curriculum-proposals/validate-proposal-data.ts`, `server/modules/curriculum-validators/` |
+| Program reviews | `server/programReviews.ts`, `server/programReviewRoutes.ts`, `shared/program-review.ts`, `client/src/components/curriculum/program-review-record.tsx` |
+| Outcome assessments | `server/outcomeAssessments.ts`, `server/outcomeAssessmentRoutes.ts`, `server/outcomeReading.ts`, `client/src/components/curriculum/outcome-record.tsx` |
+| Documents behind a result or review | `server/outcomeAssessmentFiles.ts`, `server/programReviewDocuments.ts` |
+| Course and section pins | `server/curriculumPins.ts` (`user_pinned_curriculum`) |
 | Curriculum hierarchy validator | `server/modules/curriculum-hierarchy/validator.ts` |
 | Curriculum recommendations | `server/modules/curriculum-recommendations/` |
 | Demo seed institution data | `scripts/seed-demo-institution.ts` (BLOCK 3/4/8+) |
@@ -84,9 +88,30 @@ Program validation in `server/programValidationService.ts` mirrors the course en
 
 `approved` and `published` are gated similarly. `POST /api/academic-programs` refuses creating straight into a gated status; the bulk change uses `partitionProgramIdsForTransition`.
 
+## Program reviews
+
+A program's periodic reviews are records of their own in `program_reviews`. The latest is the one `active` row; starting the next one archives it. What a review decided is one row per line in `program_review_decisions`, and each can be given to a person with a date.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/academic-programs/:programId/review` | The latest review |
+| `GET /api/academic-programs/:programId/reviews` | Every review, its decisions, and its documents |
+| `PUT /api/academic-programs/:programId/review` | Save a review, or begin the next with `startsNew` |
+| `POST …/review/:reviewId/undo` | Take back the last save, by whoever made it, until someone saves over it |
+
+A save writes the review, its decisions, their tasks, and its History row in one transaction. A decision given to a person reads as that person's task does. Next due is worked out from the completion date and the cadence unless a person sets it.
+
+## Outcome assessments
+
+An outcome's result for a cycle is saved whole, on `program-outcomes`, `course-outcomes`, and `institutional-outcomes` (`…/:id/assessment`). The improvement can be given to a person as a task (`server/givenTasks.ts`, shared with program reviews).
+
+A result or a review can rest on a document, linked or uploaded. A model points at the words; code keeps a value only where the document prints it, and decides *Met* or *Not met* by rule. The Ethos setting `assessment.readingApproval` says who confirms the reading: Proof records it, one person confirms, or the project's committee votes. A result typed by hand asks no one. An uploaded file never enters the library.
+
 ## Exemptions
 
 Each engine supports structured exemptions. Course and program exemptions re-use the shared `exemption-core.ts` scoring matrix but accept only entity and institution scopes. Section exemptions also accept term scope. The `ruleId` column exists for parity with structured compliance rules but is not yet required for any `CRS_*` or `PRG_*` code.
+
+Where the college's strategic plan holds objectives, filing a validation exemption or sending a course, program, or section for approval names the objective it serves (`filedObjectiveOrRefuse`).
 
 ## Curriculum proposals and entity locking
 

@@ -17,7 +17,10 @@ The Proof repo is a single TypeScript monorepo with one Express server, one Reac
 | `script/` | Build and seed scripts (`build.ts`, `seed-accreditors.ts`) |
 | `docs/` | Repo-owned architecture notes (`docs/*.md`), area maps (`docs/areas/*.md`), and design contracts (`docs/design/*.md`) |
 | `playwright/` | End-to-end Playwright specs |
-| `.github/workflows/` | CI workflows: `unit-tests.yml`, `branch-hygiene.yml`, `playwright-e2e.yml` |
+| `vendor/` | Patched copies of packages, installed from the repository |
+| `.github/workflows/` | CI workflows: `unit-tests.yml`, `branch-hygiene.yml`, `playwright-e2e.yml`, `report-ask-score.yml` |
+
+The hosting files sit at the root: `vercel.json`, `server.cjs`, and `Dockerfile.worker`. See [Hosting and deployment](/engineering/foundations/hosting-and-deployment).
 
 ## Server layout
 
@@ -28,11 +31,17 @@ The server is organized around an entrypoint, a very large route file, shared in
 | File | Purpose |
 | --- | --- |
 | `server/index.ts` | Express bootstrap: middleware, route registration, worker and schedule startup |
+| `server/processRole.ts` | Whether this process answers requests, runs the background work, or both |
 | `server/routes.ts` | Most API routes and the `registerRoutes` closure (tens of thousands of lines; search it, don't scroll it) |
 | `server/*Routes.ts` | Route groups split out of `routes.ts`, such as `iciCadenceRoutes.ts`, `strategicPlanRoutes.ts`, `droRoutes.ts` |
 | `server/db.ts` | Drizzle client, pool, and the `TenantClient` that sets each transaction's row scope |
 | `server/storage.ts` | The data-access layer (`storage.*` getters and writers) |
 | `server/static.ts` | Static asset serving (the built client) |
+| `server/replitAuth.ts`, `server/authkit.ts` | Sessions, and sign-in through WorkOS AuthKit or, on Replit, Replit Auth |
+| `server/collegeHost.ts`, `addressBoundary.ts`, `collegeDomain.ts`, `guestPlaces.ts`, `guestBoundary.ts` | College addresses, email domains, and guest places. See [Addresses, domains, and guests](/engineering/foundations/addresses-and-access) |
+| `server/operatorAccess.ts` | Who may be a platform operator, and the first one |
+| `server/agencyRestriction.ts`, `restrictedEdge.ts` | An agency's restriction, and the check on every JSON answer |
+| `server/emailOutbox.ts`, `emailSender.ts`, `lib/emailProvider.ts` | Email. See [Hosting and deployment](/engineering/foundations/hosting-and-deployment#email) |
 | `server/rowScope.ts`, `server/rowScopeMiddleware.ts`, `server/rowSecurity.ts` | Row-level security: request scope, middleware, and boot-time role and policy setup |
 | `server/firmContext.ts`, `server/firmWriteBoundary.ts` | Firm membership resolution and the firm's default-deny write boundary |
 | `server/auditService.ts` | Audit ledger helpers |
@@ -41,7 +50,15 @@ The server is organized around an entrypoint, a very large route file, shared in
 | `server/requirementChecks.ts`, `requirementCheckJob.ts`, `requirementCheckClaims.ts`, `requirementCheckLearning.ts` | Catalog requirement checks: recording a check, the nightly list, a check held like an approval step, and the learning report. See [Catalog pipeline](/engineering/areas/catalog-pipeline) |
 | `server/catalogBatchSample.ts`, `server/proposalReach.ts`, `server/catalogRequirementParts.ts` | The review desk's sampled batch approval, each staged proposal's reach across colleges, and a requirement's numbered parts |
 | `server/renumberingLines.ts`, `server/standardMove.ts`, `server/standardRetired.ts` | An agency's renumbering crosswalk, moving a college's work to the successor standard, and a retired standard held for its work |
-| `server/collegeStatutes.ts` | A college's federal statutes reconciled from its Institutional Profile |
+| `server/collegeAgencies.ts`, `server/collegeStatutes.ts` | A college's agencies and federal statutes, reconciled from its Institutional Profile |
+| `server/ruleReach.ts` | Who a rule binds, and whether it binds a college |
+| `server/sourceTrust.ts` | The one writer of a source's trust |
+| `server/obligationRead.ts`, `server/recordLooks.ts` | One obligation read across a college's projects, and the search for a record that shows an open line |
+| `server/requirementTaskGenerator.ts`, `server/taskRequirementLinks.ts` | A project's obligation tasks, and the links from a task to the obligations it serves |
+| `server/yardstickAdoption.ts`, `server/collegeChecks.ts`, `server/listForce.ts` | Proof's recommended checks, a college's own checks, and how an agency's list counts |
+| `server/methodReviews.ts`, `server/methodAdvice.ts`, `server/reviewerRoutes.ts` | A method's sign-off, its suggested steps, and its reviewer's own routes |
+| `server/followTarget.ts`, `server/followChanges.ts`, `server/myDiscussions.ts` | Following a record, what changed since it was opened, and a person's discussions |
+| `server/operatorHolds.ts`, `server/operatorWork.ts` | Who holds each open item on the operators' desks |
 | `server/taskDue.ts` | Every task's due date at birth (`dueAtBirth`) and dating a phase's tasks when it opens |
 | `server/standing.ts`, `server/standingHistory.ts` | A person's standing in each role, and the triggers that record project status moves and removed roles |
 | `server/badgeMeasures.ts` | The measure of every award, read by the award check and the profile's *Within reach* |
@@ -53,11 +70,12 @@ The server is organized around an entrypoint, a very large route file, shared in
 | `server/modules/` | Domain modules (see below) |
 | `server/workers/` | Queue workers and pg-boss schedules (see below) |
 | `server/approvals/` | The approval kind registry (`kinds.ts`) and the "who was asked" helpers |
-| `server/billing/` | Stripe checkout and webhooks, entitlements, the module gate (`moduleGate.ts`), PO invoicing, price locks |
+| `server/billing/` | Agreements, amendments, system agreements, invoices, the read-only lock, two-operator acts, Stripe, entitlements, and the module gate (`moduleGate.ts`) |
+| `server/email/` | Email templates, rendering, and the sync to Postmark |
 | `server/ethos/` | Ethos defaults, presets, resolver, consumers, settings read, adjustments, assistant, and routes |
 | `server/sso/` | WorkOS and OIDC SSO, domain verification, role evaluation, session revocation |
 | `server/webhooks/` | Outbound webhook emitter, signer, and delivery worker |
-| `server/parsers/` | Agency standards parsers and their registry, plus the eCFR parser (`ecfr.ts`, registered for no agency yet) |
+| `server/parsers/` | Agency standards parsers and their registry, including readers for federal and state codes |
 | `server/validation/` | Course, program, and section validation, including `exemption-core.ts` |
 | `server/comments/` | The comment lock guard (a reply to a locked thread is refused) |
 | `server/seeds/`, `server/scripts/` | Agency seeds and server-side maintenance scripts |
@@ -70,7 +88,7 @@ Grouped by business domain. This is not every module; list the directory for the
 | --- | --- |
 | `ai-routing` | LLM router, tenant scope and provider lists, model registry, Claude effort levels, usage recording |
 | `approval-policy` | No-code approval policy generator |
-| `ici-engine` | The ICI: six factors, Readiness, the Proof Standard, decay, cadence, term certification, the requirement-first read |
+| `ici-engine` | The ICI: six factors, Readiness, the Proof Standard, decay, cadence, term certification, the obligation-by-obligation read, and a college's own records read as evidence |
 | `scoring` | Calibration monitor, instrument registry, and statistical priors (not the ICI) |
 | `compliance-resolver` | Suggestion settlement, reconciliation, and compliance workspace snapshots |
 | `control-monitoring` | Continuous control monitoring: each standard read as a control, its health, and the readiness report |
@@ -98,12 +116,11 @@ Grouped by business domain. This is not every module; list the directory for the
 
 ### Workers and schedules
 
-Queue workers run on pg-boss. Each schedule is a pg-boss cron whose default you can override by environment variable.
+Queue workers run on pg-boss. Most schedules are pg-boss crons whose default you can override by environment variable. On Vercel they run in the worker only. Times are UTC.
 
 | File | Purpose |
 | --- | --- |
-| `server/workers/parser-worker.ts`, `parserQueue.ts` | Document parsing queue |
-| `server/workers/regulatory-parser-worker.ts`, `regulatoryParserQueue.ts` | Agency standards parsing queue |
+| `server/workers/parser-worker.ts`, `parserQueue.ts` | Agency source parsing queue |
 | `server/workers/sis-sync-worker.ts`, `sis-writeback-worker.ts` | SIS sync and writeback |
 | `server/workers/ici-recompute-worker.ts`, `iciRecomputeQueue.ts` | ICI recomputation |
 | `server/workers/catalogIngestQueue.ts` | Catalog ingestion (fetch standards) |
@@ -112,8 +129,15 @@ Queue workers run on pg-boss. Each schedule is a pg-boss cron whose default you 
 | `server/workers/controlHealthSchedule.ts`, `controlHealthSweep.ts` | Daily control health sweep (`CONTROL_HEALTH_CRON`, default 04:00) |
 | `server/workers/reportDeliverySchedule.ts` | Hourly scheduled-report delivery (`REPORT_DELIVERY_CRON`) |
 | `server/workers/peerSnapshotSchedule.ts` | Weekly peer aggregate snapshot (`PEER_SNAPSHOT_CRON`, default Monday 05:00) |
-| `server/workers/requirementCheckSchedule.ts` | Nightly requirement check list (`REQUIREMENT_CHECKS_CRON`, default 04:30 UTC), after the source sweep |
-| `server/schedulerService.ts` | The in-process hourly scheduler (source batches, freshness and catch-up sweeps) under a database lock |
+| `server/workers/collegeDomainSchedule.ts` | Nightly college domain checks, lapsed guest places, and method signatures (`COLLEGE_DOMAIN_CRON`, default 04:15) |
+| `server/workers/requirementCheckSchedule.ts` | Nightly requirement check list (`REQUIREMENT_CHECKS_CRON`, default 04:30), after the source sweep |
+| `server/workers/meaningReadingSchedule.ts` | Nightly meaning reading of changed sources (`MEANING_READING_CRON`, default 05:00) |
+| `server/workers/expectationReadingSchedule.ts` | Nightly reading of what shows each obligation (`EXPECTATION_READING_CRON`, default 05:30) |
+| `server/workers/requirementTaskSchedule.ts` | Nightly obligation tasks for every live project (`REQUIREMENT_TASK_CRON`, default 06:00) |
+| `server/workers/operatorHoldSchedule.ts` | Operators' open items placed, and cut-off billing acts put back, every ten minutes (`OPERATOR_HOLD_CRON`) |
+| `server/workers/emailSweepSchedule.ts` | Notification email and the retry queue, once a minute (`EMAIL_SWEEP_INTERVAL_MS`) |
+| `server/workers/waitlistQueue.ts` | The marketing waitlist sent on to ActiveCampaign |
+| `server/schedulerService.ts` | The in-process hourly scheduler (source batches, freshness sweeps, and the daily billing and catch-up passes) under a database lock |
 | `server/platformClocks.ts` | The operator desk's view of the clocks, with Run now and Pause |
 
 ## Client layout
@@ -134,6 +158,8 @@ Key conventions on the client side:
 - Marks (underlines, washes, glyphs) are drawn by `components/proof/Mark.tsx` from `lib/proof/marks.ts`. The ratchet `scripts/__tests__/vl-marks.ratchet.test.ts` counts hand-rolled marks and only lets the count fall.
 - The journal tab bar draws from `lib/proof/tabs.ts`; see [Visual language](/engineering/design/visual-language).
 - A page's width comes from `lib/proof/page-frame.ts`: a centred 1040px column, or a desk edge to edge with 24px margins. A page sets no width of its own (`scripts/__tests__/page-frame.ratchet.test.ts`).
+- A list a person reads says so when it could not be read, and never shows its empty state for a failed request (`scripts/__tests__/empty-reads-error.ratchet.test.ts`).
+- The client never imports a value from `shared/schema.ts`, so table names stay out of the browser. Import types, or a constant from its own module (`scripts/__tests__/client-no-schema.test.ts`).
 - The header draws the one breadcrumb trail, read from the route table in `lib/trail.ts`. Every route in `App.tsx` needs a row there (`scripts/__tests__/trail-census.test.ts`).
 
 ## Shared package
@@ -149,6 +175,12 @@ Other shared rule tables you will meet often:
 | `shared/ethos-knobs.ts`, `shared/ethos-presets.ts`, `shared/ethos-ici.ts` | Ethos settings, posture values, and posture ICI weights |
 | `shared/ici-default-weights.ts`, `shared/ici-cadence.ts`, `shared/requirement-first.ts`, `shared/freshness-clocks.ts` | Score family rules |
 | `shared/pipeline-run.ts`, `shared/college-copies.ts` | The pipeline run ledger and the college's copies of standards |
+| `shared/obligation-standing.ts`, `shared/record-tests.ts`, `shared/list-force.ts`, `shared/yardstick-adoption.ts` | An obligation's standing word, the tests over a college's own records, how an agency's list counts, and Proof's recommended checks |
+| `shared/commercial-model.ts`, `shared/business-days.ts`, `shared/lock-notice.ts` | The agreement pricing rule, business days, and the words of the read-only lock |
+| `shared/guest-place.ts`, `shared/guest-boundary.ts`, `shared/college-domain.ts`, `shared/college-label.ts` | Guest places and their boundary, a college's email domain, and its address label |
+| `shared/agency-applies.ts`, `shared/who-binds.ts`, `shared/requirement-condition.ts` | Which agencies apply to a college, who a rule binds, and when an obligation applies |
+| `shared/glossary.ts` | The one glossary every page that explains a term reads |
+| `shared/follow-types.ts` | The kinds of record a person can follow |
 | `shared/workspace-href.ts` | The one builder of compliance workspace addresses |
 | `shared/assistant-floor.ts` | Every model feature classified once: an assistant (and its switch), a reader, intake, a summary, an operator feature, or an index |
 | `shared/requirement-checks.ts`, `shared/check-learning.ts` | The requirement check rule (signals, weights, sample) and the Requirement scorecard |
@@ -165,5 +197,6 @@ Other shared rule tables you will meet often:
 | `docs/design/*.md` | Completeness contracts and maps for each redesigned surface, plus the app-wide rules (`register-canonical.md`, `visual-language.md`, `approvals-one.md`, `score-family.md`, `page-frame.md`, `breadcrumbs.md`, `one-register.md`) |
 | `docs/bksmrt-write-policy.md` | The operator role's three-bucket write policy |
 | `docs/schema-migrations.md` | How schema changes are made, deployed, and recovered |
+| `docs/hosted-demo.md` | Installing and using the demo college on a hosted project |
 | `docs/tenant-row-security.md`, `docs/ai-tenant-isolation.md` | Row-level security and what each model call can see |
 | `CLAUDE.md` | Agent guardrails: redesign governance, PR discipline, the decisions register |

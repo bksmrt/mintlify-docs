@@ -10,13 +10,15 @@ Proof is a single codebase serving many institutions and consulting firms. Every
 
 | File | Purpose |
 | --- | --- |
-| `server/replitAuth.ts` | Replit OIDC session strategy, session middleware, and require-SSO enforcement |
+| `server/replitAuth.ts` | Session middleware, the gate every sign-in passes, and the Replit OIDC strategy |
+| `server/authkit.ts` | Sign-in through WorkOS AuthKit, used everywhere but Replit |
+| `server/institutionContext.ts` | The tenant gate (`requireTenantAccess`) and the caller's college |
 | `server/sso/` | WorkOS SSO connection storage, discovery routes, and domain verification |
 | `server/firmContext.ts` | Resolves the caller's consulting firm, engagements, and capabilities |
 | `server/firmWriteBoundary.ts` | Default-deny middleware: firms may not edit institution records |
 | `server/tenantUserHandlers.ts` | Tenant-scoped user directory, invites, and PATCH handlers |
 | `server/modules/permissions/user-permission-resolver.ts` | Per-user capability grants and governance write decisions |
-| `client/src/components/app-sidebar.tsx` | `SIDEBAR_ROLE_MATRIX`, which decides what nav items each role sees |
+| `shared/navigation-access.ts` | `SIDEBAR_ROLE_MATRIX`, which decides what nav items each role sees |
 | `docs/bksmrt-write-policy.md` | Full classification of the three-bucket write guard system |
 | `docs/tenancy-hardening-plan.md` | Checklist of storage-layer `institutionId` scoping and active-engagement gating |
 | `server/rowScope.ts`, `server/rowScopeMiddleware.ts`, `server/rowSecurity.ts` | Row-level security: request scope, middleware, role and policy setup |
@@ -31,13 +33,14 @@ Every table that holds tenant data carries an `institutionId` column. Queries mu
 
 ### Row-level security
 
-Postgres row-level security backs up the storage-layer filters on the six tables that feed AI prompts: `documents`, `document_chunks`, `standards`, `policies`, `narrative_sections`, and `evidence_slots`. A query on these tables that forgets its `institutionId` filter still returns only the request's college. A cross-college update changes nothing, and a cross-college insert is refused.
+Postgres row-level security backs up the storage-layer filters on the tables that hold a college's own words and evidence: `documents`, `document_chunks`, `standards`, `policies`, `narrative_sections`, `evidence_slots`, and the three `setup_import_*` tables. The list is `tenantRowTables` in `shared/schema.ts`. A query on these tables that forgets its `institutionId` filter still returns only the request's college. A cross-college update changes nothing, and a cross-college insert is refused.
 
-- **Request scope**: `rowScopeMiddleware` (`server/rowScopeMiddleware.ts`) stores the request's scope in `server/rowScope.ts`: a college for a college member, the engagements a firm member's `firm_users` row reaches, or every college for a platform operator. Background jobs set a college with `withCollege(id, fn)`.
-- **Per transaction**: the `TenantClient` in `server/db.ts` opens every scoped transaction with `SET LOCAL app.scope` and `SET LOCAL ROLE educomply_app`, so the scope never leaks across a pooled connection.
-- **Boot setup**: `server/rowSecurity.ts` creates the `educomply_app` role, the policies' clauses, and the trigger that fills `institution_id` on sections and slots from their project. The policies themselves are declared in `shared/schema.ts`.
+- **Request scope**: `rowScopeMiddleware` (`server/rowScopeMiddleware.ts`) stores the request's scope in `server/rowScope.ts`: one college for a college member or a guest, the accepted engagements a firm member's `firm_users` row reaches, every college for a platform operator, or none for a method reviewer. Background jobs set a college with `withCollege(id, fn)`.
+- **Reading across colleges**: a query that must, such as a peer comparison, says so with `acrossColleges(fn)`. It never hands back another college's rows.
+- **Per transaction**: the `TenantClient` in `server/db.ts` opens every scoped transaction with `SET LOCAL app.scope` and `SET LOCAL ROLE educomply_app`, so the scope never leaks across a pooled connection. An operator's statement keeps the connection's own role. A web process asks the database whether the role is ready before its first scoped statement.
+- **Boot setup**: when a process that runs background work starts, `server/rowSecurity.ts` creates the `educomply_app` role, the policies' clauses, and the trigger that fills `institution_id` on sections and slots from their project. The policies themselves are declared in `shared/schema.ts`.
 
-During the pilot, a signed-in request with no college set still reads every row. The server logs its path (`[RowScope] ran with no college set`) so the gap can be closed. See `docs/tenant-row-security.md` for the design and its remaining slices.
+A signed-in request with no college set still reads every row. The server logs its path (`[RowScope] ran with no college set`) so the gap can be closed. A request whose scope can't be worked out is ended with an error. Every database test runs with the role and the policies on. See `docs/tenant-row-security.md` for the design and its remaining slices.
 
 ### AI tenant isolation
 
@@ -51,7 +54,7 @@ Documents a consulting firm keeps on an engagement are read through one reader (
 
 ### Firm-level isolation
 
-Consulting firms access institutions through active engagements only. `resolveFirmContext` in `server/firmContext.ts` resolves the caller's oldest active firm membership (deterministic tie-breaker by `createdAt`, then `id`) and loads the engagement team memberships for that firm. `getAccessibleInstitutionIds` and `getAccessibleEngagementIds` both filter to `status = "active"` and `acceptanceStatus = "accepted"`. A firm user cannot view data from an archived or pending engagement.
+Consulting firms access institutions through active engagements only. `resolveFirmContext` in `server/firmContext.ts` resolves the caller's oldest active firm membership (deterministic tie-breaker by `createdAt`, then `id`) and loads the engagement team memberships for that firm. `getAccessibleInstitutionIds` and `getAccessibleEngagementIds` both filter to `status = "active"` and `acceptanceStatus = "accepted"`. A firm user cannot view data from an archived or pending engagement. An engagement runs only once its college accepts it. Until then the firm sees the college's name, state, and type (`server/collegeBeforeAcceptance.ts`).
 
 ### Firms versus institutions
 
@@ -61,15 +64,35 @@ A person can belong to both a firm and an institution. The platform decides whic
 
 An engagement is a contract between a firm and an institution. The institution can grant the firm write capabilities on that engagement via `visibilitySettings.capabilities`. `firmHasCapabilityForInstitution` checks whether the firm has at least one active engagement that grants the requested capability. Firm leadership does not bypass capability checks automatically; the institution is the source of truth for what a firm may write.
 
+## The gates a request passes
+
+These run in order, after the session is loaded, on every `/api` request:
+
+1. **Tenant gate** (`requireTenantAccess`): finds the caller's college or firm, and refuses an account with none or a college address the caller may not enter. Its answer is kept for the request (`server/gateAnswer.ts`), so nothing behind it asks again.
+2. **Row scope** (`rowScopeMiddleware`): sets what Postgres will return.
+3. **Guest boundary** (`guestBoundary`): holds a guest, an auditor, or a method reviewer to their place, and refuses everything else.
+4. **Read-only gate**: refuses writes from a tenant locked for an unpaid invoice.
+5. **Module gate**: refuses a module the tenant doesn't hold.
+6. **Firm write boundary**: refuses a firm's write unless it is on the permitted list.
+
+Each route still makes its own check of the caller's role and the record.
+
 ## Authentication
 
-### Replit Auth
+### Hosted sign-in
 
-Production authentication uses Replit OIDC. `server/replitAuth.ts` configures an `openid-client` Passport strategy against `https://replit.com/oidc`. Session cookies are stored in Postgres via `connect-pg-simple`, with `sameSite: "lax"` (required for the cross-site IdP callback) and `secure: true` outside development. The session timeout is user-configurable (30, 60, 120, or 480 minutes) and is rewritten on every request via `applyUserSessionTimeout`.
+`/api/login`, `/api/callback`, and `/api/logout` are the sign-in routes everywhere. Which provider answers them depends on the host:
+
+- **Off Replit**, `server/authkit.ts` sends the person to WorkOS AuthKit. Proof never sees a password. The email must be verified, because an account is matched to a pre-provisioned row by its address.
+- **On Replit** (when `REPL_ID` is set), `server/replitAuth.ts` configures an `openid-client` Passport strategy against Replit's OIDC issuer.
+
+Both pass the same gate before anything is written. It refuses a deactivated account, a domain whose SSO is required, and an account bound to a college's live SSO connection. The role always comes from Proof's own database, never from the identity provider.
+
+Sessions are stored in Postgres via `connect-pg-simple`, with `sameSite: "lax"` (required for the cross-site callback) and `secure: true` outside development. A person chooses a session timeout of 30, 60, 120, or 480 minutes, and `applyUserSessionTimeout` rewrites the cookie on every request. The cookie's name and domain depend on whether college addresses are on; see [Addresses, domains, and guests](/engineering/foundations/addresses-and-access#college-addresses).
 
 ### WorkOS SSO
 
-Enterprise SSO is backed by WorkOS. The `server/sso/` module stores SSO connections, verifies domains, and enforces `requireSso` per connection. If a user's email domain is bound to a connection with `requireSso = true`, Replit OIDC logins for that domain are refused and the user must sign in through WorkOS.
+A college's own SSO is backed by WorkOS. The `server/sso/` module stores SSO connections, verifies domains, provisions accounts from WorkOS directory sync, and enforces `requireSso` per connection. If a person's email domain is bound to a connection with `requireSso = true`, the hosted sign-in refuses them and they must use the college's SSO.
 
 ### Dev login
 
@@ -79,7 +102,9 @@ A dev login picker exists for local development only. It is enabled when `NODE_E
 
 ### Institutional roles
 
-The primary institutional roles are `institutional_admin`, `compliance_officer`, `department_head`, `faculty`, `student`, and `auditor`. The `SIDEBAR_ROLE_MATRIX` in `client/src/components/app-sidebar.tsx` maps route paths to the roles that may see them. Items missing from the matrix are visible to all institutional roles by default (fail-open), so a new route does not silently disappear.
+The primary institutional roles are `institutional_admin`, `compliance_officer`, `department_head`, `faculty`, `student`, and `auditor`. The `SIDEBAR_ROLE_MATRIX` in `shared/navigation-access.ts` maps route paths to the roles that may see them. Items missing from the matrix are visible to all institutional roles by default (fail-open), so a new route does not silently disappear.
+
+An account belongs to one college (`server/oneCollegeAccount.ts`), and joins with an email at that college's domain. Someone from outside holds a guest place instead of a membership. See [Addresses, domains, and guests](/engineering/foundations/addresses-and-access).
 
 ### Governance capabilities
 
@@ -99,7 +124,7 @@ Firm roles are `owner`, `firm_owner`, `firm_admin`, `senior_consultant`, `consul
 
 ## The bksmrt write policy
 
-`bksmrt` is the platform-operator role. It is structurally read-only on tenant data. Every destructive route must call one of three named guards as its first authorization step. The `bksmrt-write-lock-coverage` regression test scans `server/routes.ts` with the TypeScript AST and fails CI if a destructive route forgets a guard.
+`bksmrt` is the platform-operator role. Only an account at one of Proof's own domains may hold it (`server/operatorAccess.ts`). It is structurally read-only on tenant data. Every destructive route must call one of three named guards as its first authorization step. The `bksmrt-write-lock-coverage` regression test scans `server/routes.ts` with the TypeScript AST and fails CI if a destructive route forgets a guard.
 
 ### Bucket 1: `assertPlatformWrite`
 
@@ -155,6 +180,7 @@ Platform operators may use view-as functionality to troubleshoot on behalf of us
 
 - [Authentication and SSO for integrations](/sso/overview)
 - [Database and migrations](/engineering/foundations/database-and-migrations)
+- [Addresses, domains, and guests](/engineering/foundations/addresses-and-access)
 - [Approvals framework](/engineering/foundations/approvals-framework)
 - [Billing and modules](/engineering/foundations/billing-and-modules)
 - [Local development](/engineering/local-development)

@@ -1,0 +1,114 @@
+---
+title: "Hosting and deployment"
+description: "How Proof runs on Vercel as a Function and an always-on worker, what a production build does to the database, and the settings each part reads."
+sidebarTitle: "Hosting and deployment"
+---
+
+Proof runs on Vercel from one server bundle, `dist/index.cjs`. The bundle plays one of three roles, chosen when the process starts. This page covers those roles, what a production build does to the database, how email leaves the app, and the names of the settings you need.
+
+## Where things live
+
+| File | Purpose |
+| --- | --- |
+| `vercel.json` | The static client build, the Function, the routes, and the worker daemon |
+| `server.cjs` | The Function's entry point; it exports the Express app from the bundle |
+| `Dockerfile.worker` | The worker's image, built on Playwright's own so the PDF worker has a browser |
+| `server/processRole.ts` | Decides which role a process has |
+| `server/index.ts` | Starts the app, and the timers and queue workers where the role runs them |
+| `scripts/vercel-db-prepare.mjs` | Brings the production database to the schema before the app is built |
+| `scripts/post-merge.sh` | The schema deltas, the drift check, and the backfills |
+| `script/build.ts` | Builds the client and bundles the server |
+| `docs/hosted-demo.md` | Installing and using the hosted demo |
+
+## The three roles
+
+| Role | When | What it does |
+| --- | --- | --- |
+| `web` | `VERCEL` is set | Answers requests. It listens on no port and starts no timer, sweep, or queue worker. |
+| `worker` | `PROOF_ROLE=worker` | Runs every timer, sweep, and queue worker. It serves no pages and answers `/healthz` for the liveness probe. |
+| `server` | Anywhere else, including your machine | One process does both. |
+
+`vercel.json` runs one instance of the worker. Only one process may run the timers, or each would run twice.
+
+<Warning>
+  Never start background work from a request path and expect it to finish later. The Function lives only while it answers a request. Enqueue the work, and let the worker run it.
+</Warning>
+
+A background job belongs in the block in `server/index.ts` that runs after the server listens. Code placed after the `web` role returns never runs on the live app's web part.
+
+## What a production build does
+
+`npm run vercel-build` runs `scripts/vercel-db-prepare.mjs`, then `npm run build`. The database step runs only when `VERCEL_ENV` is `production`. A preview build shares the same connection string, so it skips the step.
+
+1. It connects with `DATABASE_URL_UNPOOLED` when that is set, otherwise `DATABASE_URL`, and enables `pgvector`.
+2. If the database is empty, it applies the whole schema with `drizzle-kit push --force`.
+3. It runs `scripts/post-merge.sh`: the idempotent deltas in `scripts/post-merge-prep.cjs`, the drift check, and the backfills.
+4. If `INSTALL_PROOF_DEMO` is `1`, it installs the demo college in one transaction.
+
+`push` never runs on a database that already holds tables. A failed prep or drift check fails the build. The backfills log a failure and carry on.
+
+`post-merge.sh` also gives every college without an address label one from its name, and loads agencies and sources the database lacks (`scripts/load-agency-list.ts`). It leaves alone any agency an operator removed, moved, or switched off.
+
+## Settings
+
+Set these on the Vercel project. Only names are listed here.
+
+### Required
+
+| Name | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection string |
+| `SESSION_SECRET` | Signs the session cookie |
+| `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` | Sign-in through WorkOS AuthKit |
+
+Without WorkOS the sign-in routes answer as unavailable, because there is no Replit sign-in off Replit.
+
+### Addresses and access
+
+| Name | Purpose |
+| --- | --- |
+| `APP_BASE_DOMAINS` | The platform's own domains, comma-separated. Turns on college addresses. |
+| `PROOF_APP_ORIGIN`, `PUBLIC_SITE_ORIGIN` | The app's and the marketing site's addresses, when they differ |
+| `PUBLIC_BASE_URL` | The address links in email use when `PROOF_APP_ORIGIN` is unset |
+| `FIRST_OPERATOR_EMAIL` | The one address that becomes the first platform operator |
+| `OPERATOR_EMAIL_DOMAINS` | Domains whose accounts may be operators, in place of the default |
+
+See [Addresses, domains, and guests](/engineering/foundations/addresses-and-access).
+
+### Services
+
+| Name | Purpose |
+| --- | --- |
+| `POSTMARK_SERVER_TOKEN` | Email |
+| `POSTMARK_WEBHOOK_USER`, `POSTMARK_WEBHOOK_PASSWORD` | Postmark's delivery webhook |
+| `WORKOS_WEBHOOK_SECRET` | WorkOS directory sync webhook |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Billing |
+| AI provider keys | See [AI services](/engineering/foundations/ai-services) |
+
+## Email
+
+`server/lib/emailProvider.ts` is the one place that picks a provider and sends. It uses Postmark first, then Resend, then SMTP, and sends nothing when none is configured. Notification and digest email needs Postmark; invitations and billing email can go through any of the three.
+
+- **The outbox.** The worker sends every notification's email once a minute (`server/emailOutbox.ts`). Each notice either goes at once or waits for the reader's gathered email. A row is claimed before it is sent, so two sweeps never send it twice. A notice the reader has already opened in the app is not emailed.
+- **The pause.** When the provider refuses the account, `server/emailPause.ts` pauses notification email in one place. Invitations, billing, and reports are still tried.
+- **Templates.** The templates live in `server/email/templates.ts`. The worker syncs them to Postmark when it starts.
+
+## The hosted demo
+
+The demo college is installed on a production project with `INSTALL_PROOF_DEMO`. Its accounts use reserved `.test` addresses. A signed-in platform operator can use **Test as** in their profile to act as one of the seven demo users for up to an hour (`server/demoSessions.ts`). A test session's changes are kept, and the switch is recorded in the audit log.
+
+Leave `ENABLE_DEV_LOGIN` unset on a hosted project.
+
+## Dependencies and the bundle
+
+`script/build.ts` keeps an allowlist of packages to bundle into the server. Everything else is loaded from `node_modules` at run time. A package that ships only ES modules must be on the allowlist, because some serverless runtimes refuse to `require` it. `scripts/__tests__/server-bundle-esm.test.ts` holds this.
+
+## Logs
+
+The request log records the method, path, status, and time (`server/requestLog.ts`). It never prints a response body.
+
+## Related pages
+
+- [Database and migrations](/engineering/foundations/database-and-migrations)
+- [Addresses, domains, and guests](/engineering/foundations/addresses-and-access)
+- [Local development](/engineering/local-development)

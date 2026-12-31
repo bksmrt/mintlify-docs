@@ -40,12 +40,12 @@ These rules are the owner's decided framework. Every mark on prose is drawn thro
 | **VL-R6** | The wash means act here and appears only under a clay mark. Resolved, quiet, and unread sentences carry a line only (or a ghost box). |
 | **VL-R7** | A citation in analysis prose is a link in the VL-R4 look with its source glyph. |
 | **VL-R8** | The checkmark means resolved and nothing else. Recorded, confirmed, sent, done, and test passed wear words or stamps, never the tick. |
-| **VL-R9** | The sparkle means ask the model for a suggestion you accept or dismiss. Analysis prose is headed with a fold idiom and never wears the sparkle. |
+| **VL-R9** | The ✦ means the assistant drafted this and a person has yet to accept or dismiss it. The way to ask the assistant wears the brand's p., never a sparkle, wand, or robot icon. Analysis prose is headed with a fold idiom and never wears the ✦. |
 | **VL-R10** | Color on a mark says whose move it is, never whether it is open: clay is needs you, oak is awaits confirmation, slate is no verdict yet or asks nothing, sage is affirmed, oxblood is stopped. Amended by VL-R5a: slate asking nothing is a ghost box, not a line. |
 | **VL-R11** | Right arrow means goes somewhere inside the product; diagonal arrow means goes somewhere outside; a control that writes wears no arrow. |
 | **VL-R12** | A wavy line is a writing note: the words could be written better, and it asks for no compliance move. Violet, the palette's "a note." |
 | **VL-R13** | A compare between two versions draws the change on the newer text: removed words are struck, added words wear the staged addition's wash. Only inside a compare; never a state mark on a reading. |
-| **VL-R14** | A faded sentence is a draft: words the model drafted that are not the college's text until someone writes them in. Sparkle before it, faded ink on a dashed clay line, no wash, no box. |
+| **VL-R14** | A faded sentence is a draft: words the model drafted that are not the college's text until someone writes them in. ✦ before it, faded ink on a dashed clay line, no wash, no box. A drafted value in a form wears the faded words alone (`.pf-draft-faded`). |
 | **VL-R15** | A struck sentence is leaving: words of the college's text that a person marked to go and not yet saved away. It wears the removed look in the text itself. |
 | **VL-R16** | A briefcase holding initials is a consulting firm's hand. It says who wrote it, never whose move it is. It takes no tone and never replaces the change's own marks. |
 | **VL-R17** | A standard's name is one frame: an unfilled square frame in ink-soft, square corners, no fill, the register's caps face. It is never toned and never underlined. Where the standard opens, the words beside it do, or the frame itself keeps its door with no link mark. |
@@ -54,7 +54,7 @@ These rules are the owner's decided framework. Every mark on prose is drawn thro
 
 The rule codes (VL-R1 and so on) appear in code comments across the client, so they are kept here as names.
 
-The tone names are tokens, not literal colors: `oak` is now an umber (`#7D6252`) and `ink` a warm charcoal. See [Proof Kit](/engineering/design/proof-kit) for the palette.
+The tone names are tokens, not literal colors: `oak` is an umber (`#7D6252`) and `ink` a warm charcoal. See [Proof Kit](/engineering/design/proof-kit) for the palette.
 
 ## Lists, pages, and tabs
 
@@ -67,6 +67,13 @@ Three app-wide rules sit beside the marks:
 - **One breadcrumb trail, in the header.** No page draws a breadcrumb or a hand-written way back of its own.
 - **Pages are flat.** Large-masthead pages render `<JournalPage looseLeaf>`, straight on the desk. A record page's sheet is a measure only, with no fill, hairline, lift, or texture; a card is set apart by its hairline, never a lighter fill.
 - **A filter is never a tab bar.** A register's facets live in its Filters button, and `RegisterScope` (`components/proof/register-scope.tsx`) says in one line what is showing. The tab ribbon (`lib/proof/tabs.ts`) is for leaves of a page only. Held by `scripts/__tests__/register-scope.test.ts`.
+
+## Words, type, and italics
+
+- **Obligation, not requirement.** A screen calls what a college is held to an *obligation*. `scripts/__tests__/rm-obligation-word.ratchet.test.ts` holds it, with `rm-word:` as the exemption.
+- **One meaning per mark, one place for it.** A mark's meaning is an entry in `shared/glossary.ts`, and the same card opens wherever the mark is drawn. See [Proof Kit](/engineering/design/proof-kit#the-glossary).
+- **Italics are rare.** They are for the line under a page title, a person's quoted words, and a draft's faded words.
+- **Nothing is smaller than 11px.** Capitals may be 11px; words start at 12px. See [Type](/engineering/design/proof-kit#type).
 
 ## The marks module
 

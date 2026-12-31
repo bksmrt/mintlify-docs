@@ -19,6 +19,8 @@ The teaching and faculty domain models the full coordination cycle between depar
 | Faculty scheduling storage | `server/facultySchedulingStorage.ts` |
 | Faculty post-acceptance chain | `server/facultyPostAcceptanceChain.ts` |
 | Faculty qualification service | `server/facultyQualificationService.ts` |
+| Faculty roster | `server/facultyRoster.ts`, `shared/faculty-roster.ts`, `shared/roster-finding.ts` |
+| Degree documents | `server/facultyDegreeFiles.ts`, `server/facultyDegreeReading.ts` (`faculty_degree_files`) |
 | Teaching match routes | `server/teachingMatchRoutes.ts` |
 | Section interest storage | `server/sectionInterestStorage.ts` |
 | Section interest sweep | `server/sectionInterestSweepService.ts` |
@@ -58,7 +60,7 @@ Invitations flow through `faculty_class_invitations` with a status machine drive
 
 ### TTL and notifications
 
-Invitation TTL is ethos-driven (default 48 hours, overrideable 1h to 2160h). Notifications fan out on send, resend, withdraw, accept, decline, and expiry. Audit rows carry `previousState`, `newState.subjectUserId`, `ttlHours`, and `ethosSnapshot`.
+Invitation TTL is ethos-driven (default 48 hours, overrideable 1h to 2160h). The same Ethos setting covers a project committee's invitations. The email is the `faculty-invitation` template, sent through the shared provider (`server/lib/emailProvider.ts`). Notifications fan out on send, resend, withdraw, accept, decline, and expiry. Audit rows carry `previousState`, `newState.subjectUserId`, `ttlHours`, and `ethosSnapshot`.
 
 ### Concurrency caps
 
@@ -95,6 +97,21 @@ Routes at the top of `server/facultyRoutes.ts`:
 - `DELETE /api/faculty/qualifications/:id`
 
 This is **not** a transcript repository. It links existing `faculty_members.credentials` to courses and records why that qualifies the instructor. Writes go through `assertTenantWriteHere` so the operator tenant stays read-only.
+
+### Qualifications as proof
+
+The Faculty qualifications roster (`/reports/faculty-roster`) is also a record test, `faculty_roster`. For a college with Academic Operations it is the evidence for any obligation whose record line names it.
+
+- The roster holds only when every teaching assignment in the term is determined qualified.
+- A determination with nothing on file behind it doesn't count. `restsOnNothing` (`shared/roster-finding.ts`) is the one rule: a degree basis with no degree on file, or any other basis with no written justification.
+- A section with no determination is *not established*, never *not qualified*.
+- A saved determination, a confirmed degree, or a changed degree on the SIS feed has the roster read again.
+
+### Degree documents
+
+A missing degree is put on file from a document, never typed. A person links one from the library or uploads one (up to 15 MB) with `POST /api/faculty/members/:facultyMemberId/degree-files`. A model proposes each degree with the words it rests on. Code keeps a value only where the document prints it and names that instructor. Each degree counts only once a person confirms it.
+
+A confirmed degree is written into `faculty_members.credentials`. The SIS feed replaces that list, so `withConfirmedDegrees` puts confirmed degrees back on every sync. An uploaded file stays with the instructor and never enters the library. Institutional admins, compliance officers, and the instructor's own department head can add and decide degrees.
 
 ## Teaching metrics
 
@@ -135,6 +152,7 @@ Shared data hook and nav live in `client/src/pages/my-teaching/shared.ts` and `c
 ## Related pages
 
 - [Sections](/engineering/areas/sections)
+- [Obligations and tasks](/engineering/areas/obligations-and-tasks)
 - [Ethos](/engineering/areas/ethos)
 - [Curriculum](/engineering/areas/curriculum)
 - [Approvals framework](/engineering/foundations/approvals-framework)

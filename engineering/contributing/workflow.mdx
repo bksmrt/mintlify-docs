@@ -11,7 +11,7 @@ Every pull request opens as a draft and is marked ready once, when the work is d
 
 - **While it's a draft**, each push runs only the quick checks. Run the suites you touched locally before each push.
 - **Mark it ready** before asking the owner to review it and before any "ready to merge". That starts the full suite once.
-- **More fixes after ready?** Push them. Each push runs the quick checks only, and the merge to `main` runs the full suite on what ships.
+- **More fixes after ready?** Push them. Each push runs the quick checks only, and the night's run on `main` runs the long suites on what shipped.
 - **Need the full suite on a ready PR without a push?** Convert it to draft, then mark it ready again.
 - **Need the full suite on every push while you rework?** Add the `ci:full` label and remove it when done.
 - **A docs-only PR** (every changed file ends in `.md`) runs the quick checks plus `npm run check:docs-tests`, never the suites.
@@ -24,6 +24,30 @@ gh api -X POST repos/bksmrt/EduComply/pulls/<n>/ccr/ready_for_review
 gh api -X POST repos/bksmrt/EduComply/pulls/<n>/ccr/convert_to_draft
 gh api -X POST repos/bksmrt/EduComply/issues/<n>/labels -f 'labels[]=ci:full'
 ```
+
+### Before you mark ready or merge
+
+**Is `main` red?** Before you mark a PR ready and before you merge one, check for the open issue:
+
+```bash
+gh api "repos/bksmrt/EduComply/issues?state=open&per_page=50" --jq '.[] | select(.title=="The long suites are red on main") | .number'
+```
+
+Nothing printed means `main` is green. If a number is printed:
+
+1. Tell the owner what failed and which merges the issue names.
+2. Merge nothing until the owner says so. You can still push to drafts and mark a PR ready.
+3. The fix for the red night is the one exception. It merges on the owner's word, like any PR.
+
+Never close the issue by hand. A green run on `main` closes it.
+
+**Who else is about to merge?** The merge line is every open PR that is not a draft. Before you mark yours ready:
+
+1. Update your branch from `main`, so the full run is on today's code.
+2. List the open PRs that are ready, and the files each one changes.
+3. If one of them changes a file yours changes, stay a draft and tell the owner which PR you are waiting behind. When it merges, update from `main` and carry on.
+
+`CLAUDE.md` is shared by nearly every PR and doesn't count as an overlap. The line is a written rule; no check enforces it.
 
 Contract records, register entries, and approval pictures ride in the same commit as the work they belong to. A docs-only push of its own restarts CI on code that has not changed.
 
@@ -58,6 +82,14 @@ Before building any piece (a component, a model call, a check, a look, a word), 
 - **A second engine, table, prompt, or look beside one that exists is a defect.**
 
 For example, a Chat on a policy's assistant asks the reports engine with the policy as its source (`askReports` with `source: { kind: "policy" }`) and answers in the ⌘K box's `AskCard`, rather than a prompt, quote check, table, and citation look of its own.
+
+## Weigh the lasting answer
+
+For every recommendation and every default, ask what happens with a hundred colleges, every agency, and three years of records.
+
+- Say so when the most robust answer and the best pick for now are different, with the cost of each.
+- Say of each default whether it is the robust answer or a stopgap, and name what replaces a stopgap.
+- Don't present a stopgap as settled when it rests on someone remembering to act, on today's small numbers, or on a limit nobody chose.
 
 ## Redesign governance
 

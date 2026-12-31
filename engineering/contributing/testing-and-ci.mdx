@@ -3,7 +3,7 @@ title: "Testing and CI"
 description: "How tests are organized, what ratchets enforce quality, and what CI runs on draft, ready, docs-only, and main pushes."
 ---
 
-Proof uses Vitest for unit and integration tests, Playwright for end-to-end tests, and a set of ratchets that prevent regressions in TypeScript strictness, test health, and design consistency. CI is shaped around one goal: run the full suite once per pull request, when the work is done.
+Proof uses Vitest for unit and integration tests, Playwright for end-to-end tests, and a set of ratchets that prevent regressions in TypeScript strictness, test health, and design consistency. CI is shaped around one goal: run the full suite once per pull request, when the work is done, and the long suites once a night on `main`.
 
 ## Vitest projects
 
@@ -14,7 +14,7 @@ Proof uses Vitest for unit and integration tests, Playwright for end-to-end test
 | `server` | `node` | Every `*.test.*` / `*.spec.*` file | `client/**`, `playwright/**`, `node_modules/**`, `dist/**` |
 | `client` | `jsdom` | `client/**` test and spec files | `playwright/**`, `node_modules/**`, `dist/**` |
 
-Both projects share the same alias resolution (including the `@shared/schema` pin to the TypeScript source) and the same setup file, `server/__tests__/setup.ts`. In CI, Vitest runs one worker per core.
+Both projects share the same alias resolution (including the `@shared/schema` pin to the TypeScript source) and the setup file `server/__tests__/setup.ts`, which replaces the database with a stand-in. The client project adds `client/src/__tests__/setup.ts`. One test may take 15 seconds. In CI, Vitest runs one worker per core.
 
 ### Running tests
 
@@ -32,11 +32,18 @@ Run the suites you touched locally while you iterate. A draft PR does not run th
 
 `vitest.integration.config.ts` runs a separate suite against a real Postgres with `pgvector`. It has no setup file, so there is no global database mock and tests hit real tables. Timeouts are raised (`testTimeout: 30_000`, `hookTimeout: 60_000`) because the hybrid retrieval test makes live embedding calls.
 
-The suite is an explicit `include` list in the config (a few hundred files under `server/__tests__/`, mostly `*.integration.test.ts`). Add your file to that list or it will not run. Run it locally with:
+The suite is an explicit `include` list in the config (a few hundred files under `server/__tests__/`, mostly `*.integration.test.ts`). Add your file to that list. A test file that skips itself and is on neither database list fails CI by name (`scripts/skipped-tests-lib.mjs`).
+
+Every database test runs with row-level security on, made ready once by `server/__tests__/rowSecurity.globalSetup.ts`. Run the suite locally with:
 
 ```bash
 npx vitest run --config vitest.integration.config.ts
+npx vitest run --config vitest.billing-integration.config.ts
 ```
+
+The billing agreement tests have their own config, `vitest.billing-integration.config.ts`. They share the one approved price list, so they run one file at a time.
+
+`vitest.score.config.ts` lists the runs that ask a real model. No push or test run starts them.
 
 ## Playwright E2E
 
@@ -60,11 +67,16 @@ A ratchet reads a committed baseline and fails if the metric gets worse. Most fa
 | `history-writes.ratchet.test.ts` | `history-writes.baseline.json` | History rows on destructive operations |
 | `single-role-checks.ratchet.test.ts` | `single-role-checks.baseline.json` | Role checks that read one role instead of all of a user's roles |
 | `swallowed-errors.ratchet.test.ts` | `swallowed-errors.baseline.json` | Empty `catch` blocks and stand-in `.catch()` values; route real failures through `server/bestEffort.ts` |
+| `empty-reads-error.ratchet.test.ts` | `es-empty-reads.baseline.json` | List reads that ignore a failed request and so draw the empty state (empty baseline). Mark a lookup with `es-lookup:` and a reason. |
+| `rm-obligation-word.ratchet.test.ts` | `rm-obligation-word.baseline.json` | The word *requirement* in text a person reads, where the product says *obligation* |
+| `un5-small-text.ratchet.test.ts` | `scripts/un5-small-text.baseline.json` | Text under 11px, and italics |
+| `un4-buttons.test.ts` | `scripts/un4-buttons.baseline.json` | Buttons drawn by hand instead of through the button family |
+| `post-merge-prep.tables.test.ts` | `post-merge-prep.tables.baseline.json` | Tables the deploy's prep script doesn't create |
 | `page-frame.ratchet.test.ts` | `page-frame.baseline.json` | Pages that set a width of their own instead of reading `lib/proof/page-frame.ts` (empty baseline) |
 
-The test ratchets live in `scripts/__tests__/` with their baselines beside them. Lower the TypeScript baseline with `npm run check:tsc-ratchet -- --update`. A run that does not finish (for example, out of memory) fails the step and is never written as a baseline. `npm run check` prints the full TypeScript error list.
+The test ratchets live in `scripts/__tests__/`, with their baselines beside them unless a path is given. Lower the TypeScript baseline with `npm run check:tsc-ratchet -- --update`. A run that does not finish (for example, out of memory) fails the step and is never written as a baseline. `npm run check` prints the full TypeScript error list.
 
-`scripts/__tests__/` also holds many single-rule guards, such as `module-census.test.ts` (every route and page classified by module), `report-address.test.ts` (report addresses come from the catalog), `journal-loose-leaf.test.ts`, `register-scope.test.ts`, `ci-minutes.test.ts`, `ci-docs-only.test.ts`, `ci-light-checkout.test.ts`, `assistant-floor.test.ts` (every model feature classified), `trail-census.test.ts` and `one-trail.test.ts` (the breadcrumb trail), `register-select.test.ts`, and `no-watercolor.test.ts`.
+`scripts/__tests__/` also holds many single-rule guards, such as `module-census.test.ts` (every route and page classified by module), `report-address.test.ts` (report addresses come from the catalog), `journal-loose-leaf.test.ts`, `register-scope.test.ts`, `ci-minutes.test.ts`, `ci-docs-only.test.ts`, `ci-light-checkout.test.ts`, `assistant-floor.test.ts` (every model feature classified), `trail-census.test.ts` and `one-trail.test.ts` (the breadcrumb trail), `register-select.test.ts`, `route-shadow.test.ts` (no route hides a later one), `client-no-schema.test.ts` (the database schema never reaches the browser), `un2-one-type.ratchet.test.ts` (three typefaces, named once), `notice-college.test.ts` (every notice says which college it is about), `agency-restriction-census.test.ts`, and `reviewer-reach.test.ts`.
 
 ## Check scripts
 
@@ -73,6 +85,7 @@ The test ratchets live in `scripts/__tests__/` with their baselines beside them.
 | `npm run check` | Lists strict TypeScript errors (`check-tsc-ratchet.mjs --list`) |
 | `npm run check:tsc-ratchet` | The TypeScript ratchet gate |
 | `npm run check:promises` | `oxlint` type-aware rule: a server promise that is neither awaited nor marked as background work fails |
+| `npm run check:audit` | High and critical advisories in production dependencies. An allowance in `scripts/audit-gate-lib.mjs` names one advisory and its last day. |
 | `npm run check:agency-catalog` | Detects drift in the agency standards catalog |
 | `npm run check:bundle-budget` | Holds the built client bundle to its size budget |
 | `npm run check:branch-base` | The branch shares history with `main` and is not stale |
@@ -89,17 +102,18 @@ The test ratchets live in `scripts/__tests__/` with their baselines beside them.
 
 ### Unit tests
 
-`.github/workflows/unit-tests.yml` runs on pull requests (opened, synchronize, reopened, ready for review, converted to draft), on pushes to `main`, and on manual dispatch. A newer push to a PR cancels that PR's run in flight.
+`.github/workflows/unit-tests.yml` runs on pull requests (opened, synchronize, reopened, ready for review, converted to draft), on pushes to `main`, nightly at 09:17 UTC, and on manual dispatch. A newer push to a PR cancels that PR's run in flight.
 
 A `changes` job (on `ubuntu-slim`) decides what the run needs, then these jobs run side by side:
 
 | Job | What it runs |
 | --- | --- |
-| `test` | Install, `npm audit --omit=dev --audit-level=high`, `check:agency-catalog`, `check:tsc-ratchet`, `check:promises`; then `check:docs-tests` on a docs-only PR, or `check:server-tests` on a full run |
+| `test` | Install, `check:audit`, `check:agency-catalog`, `check:tsc-ratchet`, `check:promises`; then `check:docs-tests` when only documents changed, or `check:server-tests` on a full run |
 | `test-client` | `check:client-tests`, `npm run build`, `check:bundle-budget` (full runs only) |
 | `schema-apply` | Applies the full schema to an empty Postgres (`npm run db:push -- --force`) |
 | `schema-upgrade` | Applies `main`'s schema, then pushes the PR's schema onto the populated database |
-| `integration` | A real `pgvector` Postgres, the schema applied, then `vitest.integration.config.ts` |
+| `integration` | A real `pgvector` Postgres, the schema applied, `vitest.integration.config.ts` in two halves at once, then `vitest.billing-integration.config.ts` |
+| `night-watch` | On `main` only, after a run of all three long suites: opens, updates, or closes the red-main issue |
 
 A PR is green when `test`, `test-client`, `integration`, `schema-apply`, and `schema-upgrade` are each green or skipped.
 
@@ -109,16 +123,32 @@ A PR is green when `test`, `test-client`, `integration`, `schema-apply`, and `sc
 | --- | --- |
 | Push to a draft PR | Quick checks only: the `test` job's install, audit, agency catalog, tsc ratchet, and promise lint. Everything else is skipped. |
 | Marked ready, or opened ready | The full suite, once. The database jobs run only if the PR touches what they read. |
-| Push to a ready PR | Quick checks only. The merge to `main` runs the full suite on what ships. |
+| Push to a ready PR | Quick checks only. The night's run on `main` runs the long suites on what shipped. |
 | Any push while the PR carries the `ci:full` label | The full suite on every push. |
-| A PR whose every file ends in `.md` | Quick checks plus `npm run check:docs-tests` (about 3 minutes), draft or ready. No suites, no recorded tree. |
-| Push to `main` | Everything, except a job that already passed on the exact merged tree. |
+| A PR whose every file ends in `.md` | Quick checks plus `npm run check:docs-tests` (about 3 minutes), draft or ready, unless it carries `ci:full`. No suites, no recorded tree. |
+| Push to `main` | Quick checks and the two schema jobs. A schema job that passed on the exact merged tree is skipped. |
+| Push to `main` that changes only `.md` files | Quick checks plus `npm run check:docs-tests` |
+| Nightly on `main` | The server, client, and database suites, unless the last green night was on the same commit |
 
 To run the full suite on a ready PR without pushing, convert it to draft and mark it ready again. Converting to draft wins over the `ci:full` label, which is how you cancel a full run in flight. The `labeled` event is deliberately not a trigger.
 
+### The nightly run and a red `main`
+
+The long suites are the server suite (`test`), the client suite and the build (`test-client`), and the database tests (`integration`). They run on `main` once a night, not after each merge, so two merges that clash can take up to a day to show.
+
+- When a night fails, `night-watch` opens one issue titled *The long suites are red on main*. It names what failed and the merges since the last green night.
+- While that issue is open, every merge runs the long suites again. The first run that passes all three closes it.
+- If no night has passed in 36 hours, the next merge runs them.
+
+See [Before you mark ready or merge](/engineering/contributing/workflow#before-you-mark-ready-or-merge) for what to do when the issue is open.
+
 ### Skipping work on `main`
 
-Each full job records `tree=<sha>` as a `ci/full/<job>` commit status on the PR's head. When a merge to `main` produces the same tree, the `changes` job reads those statuses back and skips the jobs that already passed. A stale branch, a direct push, or a missing status reads as unknown, and unknown always runs.
+Each full job records `tree=<sha>` as a `ci/full/<job>` commit status on the PR's head. When a merge to `main` produces the same tree, the `changes` job reads those statuses back and skips the schema jobs that already passed. A stale branch, a direct push, or a missing status reads as unknown, and unknown always runs.
+
+### Scoring Report Studio's assistant
+
+`.github/workflows/report-ask-score.yml` measures how often Report Studio's assistant builds the report it was asked for. It asks a real model, so it runs only when the `score:report-ask` label is put on a pull request. Take the label off and put it back to run it again.
 
 ### Path filters for the database jobs
 

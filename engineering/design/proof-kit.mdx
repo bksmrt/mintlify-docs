@@ -32,6 +32,17 @@ Proof Kit is the product's editorial design system. It covers the line-art illus
 | Discussion mark | `client/src/components/proof/discussion-mark.tsx` |
 | The manuscript pass | `client/src/components/proof/manuscript/` |
 | Preferences (handwriting and more) | `client/src/components/proof/preferences.tsx` |
+| Type | `client/src/lib/proof/type.ts` |
+| Reading preferences | `shared/reading-preferences.ts`, `client/src/components/profile/reading-preferences.tsx` |
+| Buttons | `client/src/components/ui/button.tsx`, `client/src/components/proof/button-class.ts` |
+| The send button | `client/src/components/proof/send-button.tsx` |
+| The assistant's mark | `client/src/components/proof/assistant-glyph.tsx` |
+| Empty states | `client/src/components/proof/empty-leaf.tsx`, `client/src/lib/proof/empty-words.ts` |
+| Glossary | `shared/glossary.ts`, `client/src/components/proof/glossary-term.tsx` |
+| Follow hand | `client/src/components/follow/follow-control.tsx` |
+| Reason asked in place | `client/src/components/register/reason-ask.tsx` |
+| Side panel width | `client/src/components/proof/panel-width.tsx` |
+| Page illustrations | `client/src/lib/proof/page-plates.ts`, `client/src/components/proof/page-plate.tsx` |
 | Antique plate layer | `client/src/components/proof/antique.tsx` |
 | Living style guide | `client/src/pages/proof-kit.tsx` |
 | CSS variables | `client/src/index.css` (`--proof-*`) |
@@ -39,7 +50,9 @@ Proof Kit is the product's editorial design system. It covers the line-art illus
 
 ## Art direction
 
-The primary visual is fine hand-drawn line art on a paper ground. The watercolor art is gone (24 Nov 2026): the painted murals on Dashboard, Student Home, Workload Studio and Schedule of Classes, the blooms behind sprigs and vignettes, the colour wash and the landing's splash. `MuralPageHeader` became `PageTitleHeader`, title only. `scripts/__tests__/no-watercolor.test.ts` holds it. `PaintedPlate` and the painted posture art are deleted; posture art is the engraved `components/ethos/PosturePlate.tsx` and `PosturePair.tsx`. Dark conversion bands (CTA, footer) stay flat warm-dark with a small oak hairline rule as the only accent.
+The primary visual is fine hand-drawn line art on a paper ground. There is no watercolor: no painted mural, bloom, colour wash, or splash, held by `scripts/__tests__/no-watercolor.test.ts`. Posture art is engraved (`components/ethos/PosturePlate.tsx`, `PosturePair.tsx`). Dark conversion bands (CTA, footer) stay flat warm-dark with a small oak hairline rule as the only accent.
+
+Each area of the app has one engraved plate that shows faintly through the page (`lib/proof/page-plates.ts`). A person can turn it off with **Page illustrations** on Profile › Appearance.
 
 Marginalia is a recurring, sparing device: margin notes, review-note callouts, footnote citations, and the Proof Note Mark (a looped-'p' loop plus jot stroke) as an inline gesture. The Note Mark is never a bullet or logo.
 
@@ -70,9 +83,34 @@ The primary button reads its own tokens (`--proof-cta-fill`, `--proof-cta-hover`
 
 Accent hues are brand-fixed across light and dark. Only `paper`, `surface`, `ink`, and `hair` flip in dark mode. Marks are always paired with text; never rely on color alone.
 
-`--proof-paper-base` (`#F2EADB`) never flips. Anything that multiplies onto paper paints on it, not on the theme-flipping `--proof-paper`.
+`--proof-paper-base` (`#F5F2EE`) never flips. Anything that multiplies onto paper paints on it, not on the theme-flipping `--proof-paper`.
 
-**Caution is umber.** Tailwind's `amber` and `yellow` are redefined in `tailwind.config.ts` as the umber scale (`UMBER`: 600 `#7D6252`, 700 `#5C4638`, 900 `#3F2F25`), so every amber note, bar, chip and banner reads the palette's *awaits someone*. The Evans navy outside the Evans chrome now reads the ink. Kept as intended: the medal colours on badges and seals, the academic pages' colours, and the gilt `--proof-gilt`.
+**Stock Tailwind hues are remapped.** `tailwind.config.ts` redefines them as Proof tones, so `text-amber-700` never draws stock amber.
+
+| Tailwind hue | Draws |
+| --- | --- |
+| `amber`, `yellow`, `blue`, `sky`, `indigo` | Umber |
+| `green`, `emerald`, `lime` | Sage |
+| `red`, `rose` | Oxblood |
+| `orange` | Clay |
+| `purple`, `violet`, `fuchsia`, `pink` | Violet |
+| `teal`, `cyan` | Teal |
+| The grays | Slate |
+
+## Type
+
+`lib/proof/type.ts` names three jobs, and `index.css` is the only place a family is named (`un2-one-type.ratchet.test.ts`).
+
+| Job | Family | Variable |
+| --- | --- | --- |
+| Titles | Playfair Display | `--font-serif` |
+| Reading | Source Serif 4 | `--font-sans` |
+| Codes and figures | IBM Plex Mono | `--font-mono` |
+
+- Capitals are never smaller than 11px, and words never smaller than 12px.
+- Italics are for the line under a page title, quoted words, and a draft's faded words. `un5-small-text.ratchet.test.ts` holds both rules.
+
+Each person can change how the app reads on Profile › Appearance › Reading: **Reading font** (Proof or OpenDyslexic), **Text size** (up to 200%), **More spacing**, and **Reduce motion**. The choices are kept on the account. Read sizes and families from the variables so they follow.
 
 ## The masthead medal
 
@@ -80,7 +118,7 @@ On every page that opens with the large masthead, the college's latest certifica
 
 ## The page frame
 
-Every page is one of two frames (`lib/proof/page-frame.ts`): a **column**, centred at 1040px, or a **desk**, edge to edge with 24px margins, for pages that hold panes side by side (a project, the compliance workspace, Report Studio, Approvals, the Inbox, Certification Studio, and others listed in `DESK_ROUTES`). An open side panel widens the frame by its 300px and a 24px gap. A page sets no width of its own; `scripts/__tests__/page-frame.ratchet.test.ts` holds it, with an empty baseline.
+Every page is one of two frames (`lib/proof/page-frame.ts`): a **column**, centred at 1040px, or a **desk**, edge to edge with 24px margins, for pages that hold panes side by side (a project, the compliance workspace, Report Studio, Approvals, the Inbox, Certification Studio, and others listed in `DESK_ROUTES`). An open side panel widens the frame by its 300px and a 24px gap. A panel wired to `usePanelWidth` can be dragged wider, and the width is kept per person on that device. A page sets no width of its own; `scripts/__tests__/page-frame.ratchet.test.ts` holds it, with an empty baseline.
 
 The header draws the one breadcrumb trail, led by a ← that goes one page up. The trail is read from the table in `lib/trail.ts`, never from the address, so every crumb is a page that exists and a record is named by its page, never its id. `scripts/__tests__/trail-census.test.ts` holds every route to a row, and `one-trail.test.ts` keeps any page from drawing a breadcrumb of its own. The shadcn `ui/breadcrumb.tsx` is deleted.
 
@@ -124,7 +162,7 @@ The Journal register kit is a full page grammar for list and detail screens set 
 ### Idioms
 
 1. **Journal register** (deep conversion): for registers and detail leaves, scoped under `.pf-journal`. Large-masthead pages render `<JournalPage looseLeaf>` so the masthead and the register sit straight on the desk (held by `scripts/__tests__/journal-loose-leaf.test.ts`). On a record page the sheet (`.pf-sheet`) is a measure only: no fill, hairline, lift, grain, or texture. A pinned record keeps its ribbon as the left rule.
-2. **Mural header** (light touch): for area hubs that keep their body. Swap only the header for `MuralPageHeader`.
+2. **Title header** (light touch): for area hubs that keep their body. Swap only the header for `PageTitleHeader`, which draws a title alone.
 
 ### Register shell
 
@@ -165,14 +203,48 @@ The Journal register kit is a full page grammar for list and detail screens set 
 | Card rows, Table | The register component (`components/register`) |
 | Tabs | `TabRibbon` / `.pfj-statusbar` (leaves of a page only, never filters) |
 | Badge | `StandingMark` |
-| Button | `.pfj-btn` / `ProofButton` |
+| Button | `Button` / `ProofButton` (see [Buttons](#buttons)) |
 | Skeleton | italic retrieving line / `ProofLoadingState` |
-| Empty state | `JournalEmpty` |
+| Empty state | `EmptyLeaf` / `EmptyPage` (see [Empty states](#empty-states)); `JournalEmpty` and `RegisterEmptyState` draw the same leaf |
 | AlertDialog | `ConfirmDialog` |
 | Alert banners | `ClerkNote` |
 | Create Dialog | `AccessionEntry` |
 | Pagination | `RegisterPager` |
-| Page header | `Runhead` + `Nameplate` / `MuralPageHeader` |
+| Page header | `Runhead` + `Nameplate` / `PageTitleHeader` |
+
+## Buttons
+
+`Button` and `ProofButton` draw from one place (`components/proof/button-class.ts`), held by `scripts/__tests__/un4-buttons.test.ts`.
+
+| Kind | Look |
+| --- | --- |
+| Main action | `.proof-cta`, the pressed stamp |
+| Delete or refuse | The same stamp in oxblood |
+| Everything else | `.proof-quiet`, words alone with a light wash on hover |
+| Opens a list | Keeps its box |
+
+`SendButton` is the one send control: a round ↑ for every chat, thread, and search box (`one-send.test.ts`). An ask of the assistant wears the brand's p. (`AssistantGlyph`), never a sparkle, wand, or robot icon (`un3-mark-and-tones.test.ts`).
+
+## Empty states
+
+An empty list says why it is empty. `lib/proof/empty-words.ts` holds the four kinds.
+
+| Kind | When | Draws |
+| --- | --- | --- |
+| `never` | Nothing has been entered yet | `EmptyPage`, the words over the page's own plate; a panel draws `EmptyLeaf` |
+| `filtered` | A filter or view matches nothing | `EmptyLeaf` |
+| `withheld` | The reader may not see the records | `EmptyLeaf` |
+| `failed` | The read failed | `EmptyLeaf` with a way to try again |
+
+A failed read never draws an empty list. `scripts/__tests__/empty-reads-error.ratchet.test.ts` holds every list read to it; a lookup that isn't a list is marked `es-lookup:`. A count over nothing reads —.
+
+## The glossary
+
+`shared/glossary.ts` is the one store for what a word or a mark means. `GlossaryTerm` opens an entry's card from a word, and `GlossaryGlyph` from a mark. Typing `/glossary` in the ⌘K box lists every entry. Add an entry in place of writing a tooltip or a key.
+
+## The follow hand
+
+A record page's title shows an outlined hand when the title is hovered, and a filled hand once the person follows the record. The same act sits in the record's menu. Unfollowing asks first and says what it ends (`UnfollowAskHost`, mounted once at the app's root).
 
 ## Flatness, attention, and quotation
 
@@ -186,7 +258,7 @@ Three rules govern expression of state:
 
 The manuscript pass (`client/src/components/proof/manuscript/`, exported as `ManuscriptPass`) presents a first pass as a full page of paper. The assistant's words are written in by hand at the centre (Alex Brush, let in along its pen path), the person answers in their own words, and what is kept is set in type. One thought shows at a time; nothing else appears until the question settles, and nothing slides. Every action is an icon pressed into the paper with a keyboard key; `Ctrl`/`⌘`+`Enter` answers.
 
-Four first passes mount it:
+Five first passes mount it:
 
 | Pass | Component |
 | --- | --- |
@@ -194,8 +266,9 @@ Four first passes mount it:
 | The guided Ethos selection, on `/ethos` and at setup | `components/ethos/manuscript-selection.tsx` |
 | Ethos configuration's first pass | `components/ethos/manuscript-config.tsx` |
 | A gap's evaluation | `components/gaps/manuscript-gap.tsx` |
+| A college's description of itself | `components/college/manuscript-describe.tsx` |
 
-Each person turns it on or off under Profile › Appearance › Handwriting (`components/profile/handwriting-prefs.tsx`); with it off, the step-by-step form is used. A page built on the pass never loses the person's words: every ask resolves taken or not, a change carries the revision it began from, and a re-read never overwrites a field she is editing.
+Each person turns it on or off with **Handwritten first pass** under Profile › Appearance › Handwriting (`components/profile/handwriting-prefs.tsx`); with it off, the step-by-step form is used. A page built on the pass never loses the person's words: every ask resolves taken or not, a change carries the revision it began from, and a re-read never overwrites a field being edited.
 
 ## Rollout
 
@@ -203,11 +276,13 @@ Adoption is incremental, page by page. Wave order: rails and docs first, then co
 
 ## Rules and gotchas
 
-- **Fonts are preloaded in `client/index.html`.** Do not add new font loading. The kit references them via `font-['…']` arbitrary classes.
+- **Fonts load in `client/index.html` and are named in `index.css`.** Use the type variables, never a family name or a `font-['…']` class.
 - **`--proof-paper-base` never flips.** Anything multiplied onto paper paints on it.
 - **No watercolor.** No mural, bloom, wash or splash; `no-watercolor.test.ts` fails on one.
 - **No page width of its own.** Read the frame from `lib/proof/page-frame.ts`.
 - **The primary button reads the `--proof-cta-*` tokens**, never a hard-coded color, so it flips correctly in dark mode.
+- **No sparkle for the assistant.** Use `AssistantGlyph`.
+- **No hand-written empty line.** Use the empty-state components and their words.
 - **No new seal shapes.** The concentric-ring seal is never drawn for a new mark, badge, tier, or score. The ICI's own foil seal stands.
 - **Any reusable SVG `id` derives from `useId()`.** Hardcoded ids break filters when a component renders twice.
 - **Badges are no-fill** (accent text + border over a 10% tint). Only CTAs and meters carry solid fills.

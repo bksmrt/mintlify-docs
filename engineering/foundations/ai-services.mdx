@@ -16,7 +16,9 @@ Proof uses multiple LLM providers for extraction, classification, narrative assi
 | `server/modules/ai-routing/reliability.ts` | Circuit breaker, backoff, error classification |
 | `server/modules/ai-routing/embedding-cache.ts` | Embedding deduplication and caching |
 | `server/modules/ai-routing/prompt-safety.ts` | Untrusted-data fencing for prompts |
-| `server/modules/ai-routing/scope.ts` | The college (or public scope) every routed call must name |
+| `server/modules/ai-routing/scope.ts` | The college (or public scope) every routed call must name, and the restricted-agency checks |
+| `server/agencyRestriction.ts`, `shared/restricted-words.ts` | Which agencies are restricted, and how their words are recognized |
+| `server/restrictedEdge.ts`, `shared/restricted-edge.ts` | The check on every JSON answer |
 | `server/modules/ai-routing/tenant-providers.ts` | A college's allowed AI providers, read by the router |
 | `server/modules/ai-routing/claude-effort.ts` | Each Claude model's supported and starting effort levels |
 | `server/aiRateLimit.ts` | Per-user rate limiting for interactive AI endpoints |
@@ -95,8 +97,25 @@ The router accepts a `taskType` label for every request. Examples include:
 - `student_advisor_assistant`
 - `workload_advisor_assistant`
 - `report_question` and `report_summary`
+- `faculty_degree_reading`, `outcome_assessment_reading`, and `program_review_reading`, which read a document a person linked or uploaded
+- `catalog_meaning_reading`, `catalog_expectation_reading`, `catalog_who_binds_reading`, and `agreement_paper_reading`, which only operators' work asks
 
 Task types are used for usage attribution and cost rollup.
+
+A reading that quotes a document is checked by code. The quote must appear in the document word for word, or the reading is dropped. Nothing a reading proposes counts until a person confirms it, or the college's Ethos lets it through.
+
+## Restricted agencies
+
+An operator can mark an agency **Restricted** in the catalog. Its standards stay stored, and its words leave by no door.
+
+- **No model call.** The router refuses a call whose sources name a restricted agency (`agencySource`). It also searches every prompt and embedding input for the opening words of that agency's stored passages, so a caller that tagged nothing is still caught. Either refusal throws `RestrictedAgencyError` before a provider is asked.
+- **No answer to a college or a firm.** `restrictedEdge` checks every JSON response under `/api`. A field that holds a restricted passage reads *Restricted · wording not shown*. Platform operators still see the words. If the check itself fails, the answer is not sent.
+- **No fetch, Sync, reading, or delivery.** Each of those asks `server/agencyRestriction.ts` first.
+- **No write of the placeholder.** A write that carries the placeholder is refused with `409`, so it can't overwrite a record's own words.
+
+A field longer than 2,000 characters is read as the college's own writing and passes the answer check as written.
+
+When you add a reader of an agency's text, ask the restriction first and tag the source. `scripts/__tests__/agency-restriction-census.test.ts` and `agency-restriction-college-census.test.ts` list the readers.
 
 ## Assistants and their switches
 
@@ -143,6 +162,10 @@ The rollup is idempotent: it recomputes the whole window each run. The retention
 - **Vector similarity** for semantic relevance
 - **Optional LLM reranking** for a second-stage relevance score
 
+Vector search is exact within one college. It reads that college's passages by their index, and never the approximate vector index, which misses a small college's passages in a large library.
+
+A caller that would tell a person nothing was found sets `requireSemantic`. The search then throws when the query can't be embedded, in place of falling back to keywords. `documentIds` limits a search to named documents.
+
 The default configuration uses `bm25Weight: 0.4` and `vectorWeight: 0.6` with reranking on by default. Disable reranking fleet-wide without a redeploy via `AI_ROUTER_RERANK_ENABLED=false`. A reranker error or timeout falls back to the pure hybrid order.
 
 ### Narrative RAG adapter
@@ -155,7 +178,7 @@ The same hybrid engine powers evidence matching for compliance gaps. It produces
 
 ## Chunking and indexing
 
-Document imports split files into chunks. Each chunk is embedded and stored in `document_chunks`. The platform supports both a legacy JSONB `embedding` column and the pgvector `embedding_vector` column. The retriever tries pgvector first and falls back to JSONB if pgvector is unavailable.
+Document imports split files into chunks. Each chunk is embedded and stored in `document_chunks`. The pgvector `embedding_vector` column is the one search reads. A passage that has only the older `embedding` column can still be found by keyword, and is then scored from that column.
 
 When backfilling embeddings, run `npm run backfill:embeddings`. The streaming import path processes chunks in adaptive concurrent batches and tolerates partial failures: a chunk that fails is retried once sequentially after the burst, and the job completes unless more than half the sections are still missing.
 

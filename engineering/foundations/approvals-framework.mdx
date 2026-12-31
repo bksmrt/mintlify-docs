@@ -97,6 +97,8 @@ Every engine transition writes an audit row. The `auditSafe` helper is crash-iso
 - `course`
 - `program`
 
+A guest's admission runs on the same engine as `guest_access`. Its request sets `subject_guest_place_id` and carries a null `projectId`. Approving it opens the place, and declining it closes it.
+
 A course or program subject request has `subject_course_id` or `subject_program_id` set, a null `projectId`, and its terminal effects live in `server/courseApprovalFinalize.ts` and `server/programApprovalFinalize.ts`.
 
 The kind registry in `server/approvals/kinds.ts` extends this to every decision surface in the product. Each kind registers a `triageRows` provider that feeds the unified Approvals page and Inbox. A kind outside the registry is a defect, not a choice.
@@ -109,6 +111,7 @@ The kind registry in `server/approvals/kinds.ts` extends this to every decision 
 | --- | --- | --- |
 | `project` | `curriculum-proposals/triage` | Project proposals, including every compliance project |
 | `faculty_invitation` | `curriculum-proposals/triage` | Faculty appointments |
+| `guest_access` | `curriculum-proposals/triage` | A guest's or an auditor's admission to the college |
 | `course` | `curriculum-proposals/triage` | Course approvals |
 | `program` | `curriculum-proposals/triage` | Program approvals |
 | `narrative_section` | `narrative-readings/triage` | A narrative section's review |
@@ -182,5 +185,6 @@ The following features exist in the schema and resolver but are not yet active a
 ## Related pages
 
 - [Curriculum area](/engineering/areas/curriculum)
+- [Addresses, domains, and guests](/engineering/foundations/addresses-and-access)
 - [Teaching and faculty](/engineering/areas/teaching-and-faculty)
 - [Tenancy and authentication](/engineering/foundations/tenancy-and-auth)

@@ -31,6 +31,9 @@ Ethos is Proof's posture system that lets an institution declare its governance 
 | Operational tuning types | `shared/schema.ts` (`OperationalTuning*` interfaces) |
 | Scope classifier | `server/scopeClassifier.ts` |
 | Approval resolver | `server/approvalResolver.ts` |
+| Proof's recommended checks | `shared/yardstick-adoption.ts`, `server/yardstickAdoption.ts`, `client/src/components/ethos/ProofRecommendationsBlock.tsx` |
+| A college's own checks | `shared/college-checks.ts`, `server/collegeChecks.ts` |
+| Guest defaults | `shared/guest-place.ts`, `server/guestPlaces.ts` |
 | Record override helper | `server/ethos/recordOverride.ts` |
 
 ## Postures, settings, adjustments, and exceptions
@@ -60,10 +63,27 @@ A posture changes **Readiness only**, never the Proof Standard, a seal, or peer 
 
 ### Settings outside governance
 
-Two college settings added in November 2026 move no score:
+These settings sit outside governance. Only the recommended checks move a score, and only Readiness.
 
-- **EA41, `recognition.standingHalfLifeMonths`** (6 to 48 months). A person's standing in a role (`shared/standing.ts`, `server/standing.ts`) counts each completed task, on time 1 and late or undated ½, halving every half-life. The clock runs only while the person holds a role on an open project. The team-fit people match reads it.
-- **EA42, `tasks.dueDays`** (7 to 45 days; Balanced 14). Every task is born with a due date (`shared/task-due.ts`, `server/taskDue.ts`): a date the caller gives, else EA42's days after the later of its phase's start and its making. A task in a phase that has not started has no date until the phase opens.
+| Setting | Values | Read by |
+| --- | --- | --- |
+| `recognition.standingHalfLifeMonths` | 6 to 48 months | A person's standing in a role (`shared/standing.ts`), which the team-fit people match reads |
+| `tasks.dueDays` | 7 to 45 days, Balanced 14 | Every task's due date (`shared/task-due.ts`, `server/taskDue.ts`) |
+| `projects.draftKeptDays` | 14 to 90 days, default 30 | How long an untouched project draft is kept |
+| `projects.proofRecommendedChecks` | Agency floor only, or Include Proof's recommendations | Readiness and obligation tasks |
+| `assessment.readingApproval` | Recorded by Proof, One person confirms (default), or The committee votes | Who confirms what Proof read in an outcome's or a program review's document |
+| `guests.guest.*`, `guests.auditor.*` | Months, what they are given, and whether approval is needed | Where a guest's or an auditor's invite starts |
+| `following.digest` | A whole digest choice, default Marks only | What a person is emailed about records they follow |
+
+- **Standing.** Each completed task counts 1 on time and ½ late or undated, halving every half-life. The clock runs only while the person holds a role on an open project.
+- **Due dates.** A date the caller gives wins. Otherwise a task is due `tasks.dueDays` after the later of its phase's start and its making. A task in a phase that has not started has no date until the phase opens, and an [obligation task](/engineering/areas/obligations-and-tasks) has none until someone holds it.
+- **Two shared windows.** `notifications.facultyInviteTtlHours` covers teaching and committee invitations. `notifications.facultyReminderDaysBeforeExpiry` covers both and a project draft's reminder.
+- **Personal choices win.** A person's own digest choice stands over the college's.
+- **An auditor always needs approval.** The auditor's approval row offers *On* alone.
+
+### Proof's recommended checks
+
+The college's choice is one switch, saved on `institutional_profiles.yardstick_adoption` by an institutional admin (`PUT /api/institution/yardstick-adoption`). It is off by default. `GET …/yardstick-adoption/impact` says what turning it on would reach. The college never sets `projects.proofRecommendedChecks` as an ordinary adjustment; that row exists for a department's exception. See [Whose bar counts](/engineering/areas/obligations-and-tasks#whose-bar-counts).
 
 ## Binding vs default
 
@@ -129,6 +149,7 @@ Use this when auditing that every ethos knob is actually read outside the defaul
 
 ## Related pages
 
+- [Obligations and tasks](/engineering/areas/obligations-and-tasks)
 - [Teaching and faculty](/engineering/areas/teaching-and-faculty)
 - [Curriculum](/engineering/areas/curriculum)
 - [Approvals framework](/engineering/foundations/approvals-framework)
